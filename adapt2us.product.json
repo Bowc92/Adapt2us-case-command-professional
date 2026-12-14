@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "frameworkVersion": "1.1",
+  "productId": "case-command-professional",
+  "displayName": "Case Command Professional",
+  "distribution": "individual-product",
+  "role": "product-runtime",
+  "canonicalHost": "legal.adapt2us.com",
+  "domainStatus": "proposed",
+  "accessModel": "verified-account-and-paid-entitlement",
+  "accountFramework": "adapt2us-identity-v1",
+  "billingFramework": "adapt2us-entitlements-v1",
+  "standaloneRequired": true,
+  "integrationStatus": "contract-only"
+}
