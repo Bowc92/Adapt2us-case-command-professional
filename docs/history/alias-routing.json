@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "repository": "Bowc92/Adapt2us-case-command-professional",
+  "productId": "case-command-professional",
+  "scope": "historical-routing-only; preserve existing source and architecture",
+  "primaryRecords": [
+    {
+      "id": "P010",
+      "name": "Case Command",
+      "aliasesVerbatim": "Case Demand, Case Command private hosted workspaces",
+      "role": "primary-owner",
+      "resolution": "routed"
+    },
+    {
+      "id": "P011",
+      "name": "Case Command Professional",
+      "aliasesVerbatim": "Case Demand Professional",
+      "role": "primary-owner",
+      "resolution": "routed"
+    }
+  ],
+  "relatedRecords": [],
+  "aliasGroups": [
+    {
+      "aliases": [
+        "Bowers Legal OS",
+        "Bowers Litigation OS",
+        "Case Demand"
+      ],
+      "role": "current-destination-or-custody",
+      "note": "private source recovery; no personal cases published"
+    }
+  ],
+  "architecture": {
+    "path": "docs/history/CONSOLIDATED_ARCHITECTURE.md",
+    "baselineBlobSha": "ea047f325d2bc8caaccb8f10f173f4193008b33e"
+  },
+  "rule": "Historical names are discovery keys, not separate products or proof of migrated code. Keep original branches, source, licenses and existing behavior. Do not change runtime or publish private archives based on this index."
+}
