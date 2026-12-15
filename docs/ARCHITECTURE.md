@@ -12,4 +12,10 @@ flowchart TD
  C --> G[Audit and verification]
 ```
 
-Target architecture, not deployed. Public source and hosted paid subscriptions are distinct. Shared OIDC identity does not grant shared data access. No production service until authentication, tenant isolation, authorization, lifecycle, security, licensing, cost and deployment gates pass. Proposed domain legal.adapt2us.com; no DNS action. Current first milestone is a dependency-free local Python core with synthetic tests; cloud accounts, GUI and hosted subscription integration remain future milestones.
+The diagram describes the future private service. The owner selected `ccp.adapt2us.com` for Professional. The public hostname serves a static, fictional workspace. It has no private API, authentication, payment or storage bindings.
+
+The preview runs `web/workflow.mjs` in browser memory. All fixtures, including the role selector, are public. A simulated tier change affects only sample functionality. The browser cannot grant a real entitlement. Only the preview asset allowlist in `preview.json` and optional approved branding go into the release bundle. Paths outside the allowlist return 404.
+
+The local Node process uses the same rules behind a loopback-only JSON API and a separate SQLite file. On each request it checks the server-selected synthetic identity, product, firm, active membership, grant period and seat. Matter access requires an additional role. Updates check the prior revision and write a change record and state in one transaction. Firm reports return aggregate counts and durations. On release, an unseated user loses access while prior assignments remain for the administrator to review. Reassigning a seat restores existing grants.
+
+The Python prototype stays independent. Neither sample runtime imports old databases. A future hosted service must replace the synthetic identity provider, entitlement, browser state and administrator controls. Preserve separation from Pro Se and enforce all decisions on the server. Review authentication, tenant isolation, encryption, lifecycle, backups, audit, licensing, cost and deployment gates before enabling private use.
