@@ -10,8 +10,14 @@ The sample supports matter intake, name matching, a recorded human conflict deci
 
 Annual amounts use twelve months at the listed price. The display catalog in `web/plans.mjs` has checkout disabled. No payment is collected. A downgrade preserves prior document history. New drafts and decisions require Professional or Enterprise. The sample requires an attorney to approve the latest version before its text appears in an export.
 
+## Local accounts and fee statements
+
+The public invitation flow reserves seats and simulates acceptance or cancellation in the current tab. A separate loopback test mode supports persistent local usernames, passphrases, sessions, invitation codes and revocation across browsers on the same computer. It starts with one administrator and no matters. Ordinary sample mode still supports the four original personas. A seat alone cannot reveal a matter.
+
+Client billing is separate from purchasing a software plan. All tiers can prepare sample USD fee statements for assigned matters. A staff member may prepare one and a matter attorney must approve it before download. Every line is rounded to the nearest cent. The same time cannot be reserved twice. A void restores the time and preserves the original statement in the matter. No bank, payment processor or email service is connected.
+
 ## Limits
 
-The sample is for evaluation only. No live accounts, invitations, cross-device data sync, entitlement service, payments, client portal, protected evidence storage, external AI, notifications, automated filing or legal determinations are connected. A sample user’s position simulates a role. It does not verify professional credentials. The sample name lookup is a simple normalized substring comparison within one firm and cannot establish that a matter is conflict-free.
+The sample is for evaluation only. No hosted accounts, emailed invitations, cross-device data sync, entitlement service, payments, client portal, protected evidence storage, external AI, notifications, automated filing or legal determinations are connected. A sample user’s position simulates a role. It does not verify professional credentials. The sample name lookup is a simple normalized substring comparison within one firm and cannot establish that a matter is conflict-free.
 
 The local API uses synthetic identities and plain SQLite. It requires a distinct security and lifecycle review before any use with client information. The original Python SQLite core remains available in `case_professional/core.py` for compatibility.

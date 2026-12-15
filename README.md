@@ -11,6 +11,8 @@ An ADAPT2US workspace for attorneys and law firms. [Open the sample](https://ccp
 3. Submit a draft, request revisions and record an attorney decision. Download the matter summary to see current approved documents.
 4. Under **Users & seats**, create a fictional user and assign a seat. Open the matter’s **Team** tab to grant access. Switch profiles to verify what that person can see.
 5. Under **Plans & pricing**, try different tiers. Release a seat before moving the initial four-user sample to Essentials. Enterprise adds the administrator’s firm totals.
+6. In [Users & seats](https://ccp.adapt2us.com/#team), choose **Invite teammate** to reserve a seat for 24 hours. Try accepting or cancelling a sample invitation. The public simulation never asks for credentials.
+7. In [Client billing](https://ccp.adapt2us.com/#billing), prepare a sample statement from selected billable time. A matter attorney can approve and download it or void it with a reason. The sample collects no payments and sends no invoices.
 
 ## Run locally
 
@@ -22,12 +24,21 @@ node server.mjs --preview
 
 Open [the local sample](http://127.0.0.1:4177/). Omit `--preview` for local persistence in `local/ccp-demo.sqlite`. This server binds to loopback and fixes the synthetic identity at startup. Set `DEMO_PERSON` to `am`, `jl`, `sk` or `rd` to exercise other roles. Do not expose this server to a network. Local storage is unencrypted.
 
+## Test accounts in separate browsers
+
+Use `node server.mjs --accounts` instead of the other server modes. This starts an empty fictional practice on the same loopback address with a separate database at `local/ccp-accounts.sqlite`. For a new database, copy the 30-minute administrator setup code from your own terminal. Choose **Use a setup or invitation code**, enter that code, choose a fictional username and create a unique test passphrase of 15–128 characters. Restarting before enrollment replaces the setup code.
+
+Use **Users & seats → Invite teammate**. The server displays a single-use code once. In another browser profile on the same machine, open the local sample and use that code to create a second local login. An invitation expires after 24 hours. No email is sent. Use **Team** on an individual matter to grant access. The local workspace checks for updates every five seconds. Releasing a seat ends that user's sessions. Reassigning the seat requires a fresh sign-in and restores prior matter grants.
+
+This development mode uses local credentials and simulated subscriptions. There is no identity verification, account recovery, real subscription activation or protected client storage. Use fictional data only.
+
 ## Verify
 
 ```sh
-node --test tests/workflow.test.mjs tests/plans.test.mjs
+node --test tests/workflow.test.mjs tests/plans.test.mjs tests/accounts.test.mjs tests/billing.test.mjs
 python -m unittest discover -s tests -v
 node tests/browser.mjs
+node tests/accounts-browser.mjs
 node bundle.mjs
 ```
 

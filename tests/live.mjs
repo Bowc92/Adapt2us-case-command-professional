@@ -25,7 +25,7 @@ for(const f of Object.values(build.files)) {
   }
   console.log('MATCH',f.name,hash.slice(0,12))
 }
-for(const name of ['api/v1/workspace','local/ccp-demo.sqlite','server.mjs','preview.json']) {
+for(const name of ['api/v1/workspace','api/v1/account','local/ccp-demo.sqlite','local/ccp-accounts.sqlite','server.mjs','account-entry.mjs','accounts.mjs','preview.json']) {
   assert.equal((await get(name)).status,404,name)
   console.log('UNAVAILABLE',name)
 }

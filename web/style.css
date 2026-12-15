@@ -203,6 +203,35 @@ textarea{resize:vertical}
  .tierTitle h2{font-size:17px}
  .tier .price{font-size:20px}
 }
+.seatSummary{border-block:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#f8fafd}
+.billLines{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+.billLines legend{padding:0 6px;font-size:13px}
+.billLines label{padding:7px 0}
+.billLines small{display:block}
+.billDetail strong{white-space:pre-wrap;overflow-wrap:anywhere}
+.draft{background:#fff2d7;color:#864204}
+.voided{background:#f7e8e8;color:#932927}
+@media(max-width:500px){
+ .billItem{flex-wrap:wrap}
+ .billItem .rowMain{flex-basis:60%}
+ .billItem .secondary{font-size:12px;min-height:36px;margin-left:auto}
+}
+.seatSummary>div{padding:16px 22px;display:grid;gap:3px;color:var(--muted);font-size:13px}
+.seatSummary>div+div{border-left:1px solid var(--line)}
+.seatSummary strong{font-size:25px;color:var(--ink);line-height:1.2}
+.seatSummary>div:nth-child(2) strong{color:#9a5700}
+.seatSummary>div:nth-child(3) strong{color:#007857}
+.signing aside,.signing header{display:none}
+.signing .shell{margin-left:0}
+.login{max-width:460px;margin:6vh auto}
+.login .brand{color:white;background:var(--nav);padding-left:24px}
+.login h1{font-size:24px}
+#inviteCode{font-family:monospace}
+@media(max-width:620px){
+ .inviteRow{flex-wrap:wrap}.inviteRow .actions{width:100%;justify-content:space-between}
+ .seatSummary>div{padding:12px 7px;font-size:11px}
+ .seatSummary strong{font-size:22px}
+}
 @media(max-width:1270px){
  :root{--side:212px;--g:16px}
  .brand{font-size:16px;gap:6px}.brand img{width:33px}

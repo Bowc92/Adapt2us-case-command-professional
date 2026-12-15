@@ -1,4 +1,5 @@
 const paths={
+  billing:'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z M9 8h6 M9 12h6 M9 16h3',
   team:'M2 21v-2q0-5 6-5h2q6 0 6 5v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M19 6v6m-3-3h6',
   plans:'M3 5h18v14H3z M3 10h18 M6 15h4',
   reports:'M4 4v16h17 M8 15v-4m5 4V5m5 10V8',

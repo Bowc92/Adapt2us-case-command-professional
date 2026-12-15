@@ -48,28 +48,91 @@ function authorized(firm, session) {
 }
 const seated=(firm,id)=>firm.office.seats.some(s=>s.holder===id)
 export const jobTitles=['Associate attorney','Partner','Paralegal','Legal assistant','Office manager']
+// Invitations reserve one seat. Expiry releases it even if no one visits the admin screen.
+function refreshInvitations(office) {
+  office.invitations??=[]
+  for(const invite of office.invitations) {
+    if(invite.status==='Pending' && invite.expires<=Date.now()) {
+      invite.status='Expired'
+      const seat=office.seats.find(s=>s.invitation===invite.id)
+      if(seat) delete seat.invitation
+    }
+  }
+}
+function makePerson(name,position) {
+  return {id:crypto.randomUUID(),name,position,attorney:['Associate attorney','Partner'].includes(position),active:true}
+}
+function availableName(firm,office,value) {
+  const name=field(value,80)
+  check(normal(name).length>=2 && !firm.people.some(u=>normal(u.name)===normal(name)) &&
+    !office.invitations.some(i=>i.status==='Pending'&&normal(i.name)===normal(name)),'Use a distinct fictional display name.',400)
+  return name
+}
+// The account server calls this only inside the transaction consuming the separate one-use code.
+export function acceptInvitation(firm,id) {
+  const office=structuredClone(firm.office)
+  refreshInvitations(office)
+  const invite=office.invitations.find(i=>i.id===id && i.status==='Pending')
+  const seat=office.seats.find(s=>s.invitation===id && !s.holder)
+  check(invite && seat,'This invitation is no longer valid.',409)
+  const person=makePerson(invite.name,invite.position)
+  invite.status='Accepted'
+  invite.accepted=new Date().toISOString()
+  delete seat.invitation
+  seat.holder=person.id
+  stamp(office,person,'Accepted invitation',person.name)
+  firm.people.push(person)
+  firm.office=office
+  return {office:true,person:person.id}
+}
 function officeCommand(firm,actor,p) {
   check(firm.office.manager===actor.id)
   const office=structuredClone(firm.office)
+  refreshInvitations(office)
   check(p.version===office.version,'The team changed. Refresh before continuing.',409)
   let action, detail, created
   const plan=planById(office.plan)
   const seats=office.seats
-  if(p.action==='plan') {
+  let invitation
+  if(p.action==='invite') {
+    const name=availableName(firm,office,p.name)
+    const position=choice(p.position,jobTitles)
+    let seat=seats.find(s=>(!p.seat||s.id===p.seat)&&!s.holder&&!s.invitation)
+    if(!seat) {
+      check(!p.seat,'Choose a vacant seat.',409)
+      check(!plan.max||seats.length<plan.max,'Release a seat or cancel an invitation first.',409)
+      seat={id:crypto.randomUUID(),holder:null}
+      seats.push(seat)
+    }
+    invitation=crypto.randomUUID()
+    seat.invitation=invitation
+    office.invitations.push({id:invitation,name,position,status:'Pending',expires:Date.now()+86400000})
+    action='Reserved seat for invitation'
+    detail=name
+  } else if(p.action==='cancelInvite') {
+    const invite=find(office.invitations,p.id)
+    const seat=seats.find(s=>s.invitation===invite.id)
+    check(invite.status==='Pending' && seat,'Invitation is no longer pending.',409)
+    invite.status='Cancelled'
+    delete seat.invitation
+    action='Cancelled invitation'
+    detail=invite.name
+  } else if(p.action==='simulateAccept') {
+    return acceptInvitation(firm,p.id)
+  } else if(p.action==='plan') {
     const next=planById(p.plan)
     check(next,'Select an available tier.',400)
-    check(!next.max||seats.filter(s=>s.holder).length<=next.max,'Release occupied seats before changing tiers.',409)
+    check(!next.max||seats.filter(s=>s.holder||s.invitation).length<=next.max,'Release occupied seats or cancel invitations before changing tiers.',409)
     office.plan=next.id
     office.cycle=choice(p.cycle,['Monthly','Annual'])
-    while(next.max && seats.length>next.max) seats.splice(seats.findIndex(s=>!s.holder),1)
+    while(next.max && seats.length>next.max) seats.splice(seats.findIndex(s=>!s.holder&&!s.invitation),1)
     while(seats.length<(next.min||1)) seats.push({id:crypto.randomUUID(),holder:null})
     action='Changed sample plan'
     detail=next.name+' · '+office.cycle
   } else if(p.action==='person') {
-    const name=field(p.name,80)
-    check(normal(name).length>=2 && !firm.people.some(u=>normal(u.name)===normal(name)),'Use a distinct fictional display name.',400)
+    const name=availableName(firm,office,p.name)
     const position=choice(p.position,jobTitles)
-    created={id:crypto.randomUUID(),name,position,attorney:['Associate attorney','Partner'].includes(position),active:true}
+    created=makePerson(name,position)
     action='Created sample user'
     detail=name
   } else if(p.action==='seat') {
@@ -79,6 +142,7 @@ function officeCommand(firm,actor,p) {
     detail=plan.name
   } else {
     const seat=find(seats,p.id)
+    check(!seat.invitation,'This seat is reserved by an invitation.',409)
     if(p.action==='assign') {
       const user=member(firm,p.person)
       check(!seat.holder && !seated(firm,user.id),'That seat or user is already assigned.',409)
@@ -100,15 +164,18 @@ function officeCommand(firm,actor,p) {
   stamp(office,actor,action,detail)
   if(created) firm.people.push(created)
   firm.office=office
-  return {office:true}
+  return {office:true,invitation}
 }
 function role(m,id) { return m.team.find(t=>t.id===id)?.role }
 export function view(firm,session) {
   const person=authorized(firm,session)
+  const office=firm.office.manager===person.id?structuredClone(firm.office):null
+  if(office) refreshInvitations(office)
   return structuredClone({
     name:firm.name, people:firm.people.filter(p=>p.active).map(p=>({...p,seated:seated(firm,p.id)})), user:person,
-    office:firm.office.manager===person.id?firm.office:null,plan:firm.office.plan,
-    matters:firm.matters.filter(m=>role(m,person.id)).map(m=>({...m,role:role(m,person.id)}))
+    office,plan:firm.office.plan,
+    matters:firm.matters.filter(m=>role(m,person.id)).map(m=>({...m,
+      statements:role(m,person.id)==='Viewer'?[]:m.statements||[],role:role(m,person.id)}))
   })
 }
 const normal=s=>s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'')
@@ -143,10 +210,22 @@ function stamp(m,actor,action,detail='') {
   m.updated=new Date().toISOString()
   m.audit.unshift({version:m.version,actor:actor.id,action,detail,at:m.updated})
 }
+export function unbilled(m) {
+  const used=new Set((m.statements||[]).filter(b=>b.state!=='Voided').flatMap(b=>b.lines.map(line=>line.id)))
+  return m.time.filter(e=>e.billable&&!used.has(e.id))
+}
+export function hourlyCents(value) {
+  check(typeof value==='string'&&/^\d{1,5}(\.\d{1,2})?$/.test(value),'Enter a positive hourly rate with up to two decimal places.',400)
+  const [whole,fraction='']=value.split('.')
+  const cents=Number(whole)*100+Number(fraction.padEnd(2,'0'))
+  check(cents>0,'The hourly rate must be positive.',400)
+  return cents
+}
+export function fee(minutes,cents) {return Math.floor((minutes*cents+30)/60)}
 export function command(firm,session,p) {
   const actor=authorized(firm,session)
   check(p && typeof p==='object' && !Array.isArray(p),'Invalid command.',400)
-  if(['person','seat','assign','release','removeSeat','plan'].includes(p.action)) return officeCommand(firm,actor,p)
+  if(['person','seat','assign','release','removeSeat','plan','invite','cancelInvite','simulateAccept'].includes(p.action)) return officeCommand(firm,actor,p)
   if(['draft','review'].includes(p.action)) check(included(firm.office.plan,'documents'),'Document review requires Professional or Enterprise.')
   if(p.action==='report') {
     check(actor.id===firm.office.manager && included(firm.office.plan,'reports'))
@@ -202,6 +281,7 @@ export function command(firm,session,p) {
     }
     case 'close':
       check(attorney && active)
+      check(!m.statements?.some(b=>b.state==='Draft'),'Approve or void draft statements first.',409)
       check(m.events.every(e=>e.done) && m.documents.every(d=>d.versions.at(-1).state==='Approved'),'Complete open calendar items and document reviews first.',409)
       m.status='Closed'
       stamp(m,actor,'Closed matter')
@@ -251,6 +331,45 @@ export function command(firm,session,p) {
       check(day<=dateKey(),'Choose today or a past work date.',400)
       m.time.unshift({id,day,minutes:p.minutes,actor:actor.id,note:field(p.note,500),billable:p.billable})
       stamp(m,actor,'Logged '+p.minutes+' minutes',day)
+      break
+    }
+    case 'prepareStatement': {
+      check(active)
+      const rate=hourlyCents(p.rate)
+      const available=unbilled(m)
+      check(Array.isArray(p.entries)&&p.entries.length>0&&p.entries.length<=available.length,'Choose available billable entries.',400)
+      const ids=new Set(p.entries)
+      const lines=available.filter(entry=>ids.has(entry.id)).map(entry=>({
+        id:entry.id,day:entry.day,minutes:entry.minutes,note:entry.note,
+        worker:firm.people.find(u=>u.id===entry.actor)?.name||'Former member',cents:fee(entry.minutes,rate)
+      }))
+      check(lines.length===p.entries.length,'Some time is unavailable or duplicated.',409)
+      const cents=lines.reduce((n,line)=>n+line.cents,0)
+      check(Number.isSafeInteger(cents)&&cents>0,'Check the total amount.',400)
+      m.statements??=[]
+      const number=m.number+'-S'+String(m.statements.length+1).padStart(3,'0')
+      m.statements.unshift({id,number,rate,cents,lines,state:'Draft',created:now,author:actor.id})
+      stamp(m,actor,'Prepared fee statement',number)
+      break
+    }
+    case 'approveStatement':
+    case 'voidStatement': {
+      check(attorney&&active&&p.confirmed===true)
+      const bill=find(m.statements||[],p.id)
+      const voiding=p.action==='voidStatement'
+      check(bill.state==='Draft'||(voiding&&bill.state==='Approved'),'This statement has already been reviewed.',409)
+      if(voiding) Object.assign(bill,{state:'Voided',reason:field(p.reason,500),voided:now,voidedBy:actor.id})
+      else Object.assign(bill,{state:'Approved',reviewed:now,reviewer:actor.id})
+      stamp(m,actor,bill.state+' fee statement',bill.number)
+      break
+    }
+    case 'exportStatement': {
+      check(attorney)
+      const bill=find(m.statements||[],p.id)
+      check(bill.state==='Approved')
+      result.statement={number:bill.number,client:m.client,title:m.title,rate:bill.rate,cents:bill.cents,
+        lines:bill.lines,firm:firm.name,approved:bill.reviewed}
+      stamp(m,actor,'Exported sample fee statement',bill.number)
       break
     }
     case 'draft': {
