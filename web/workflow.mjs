@@ -1,6 +1,8 @@
 // Domain rules shared by the isolated browser demo and the loopback API.
 // Only the server can establish the session in API mode.
 import {planById,included} from './plans.mjs'
+import {calendarFile} from './calendar.mjs'
+
 export const product = 'case-command-professional'
 export const practices = ['Civil litigation', 'Corporate', 'Employment', 'Estate planning', 'Family', 'Real estate', 'Other']
 export const kinds = ['Hearing', 'Deadline', 'Meeting', 'Task']
@@ -389,6 +391,15 @@ export function command(firm,session,p) {
       const decision=choice(p.decision,['Approved','Changes requested'])
       Object.assign(v,{state:decision,reviewer:actor.id,reviewed:now,feedback:field(p.feedback,500,decision==='Approved')})
       stamp(m,actor,decision+' · v'+doc.versions.length,v.title)
+      break
+    }
+    case 'calendarExport': {
+      check(attorney && active && p.confirmed===true)
+      const open=m.events.filter(e=>!e.done)
+      check(open.length>0,'There are no open dates to export.',409)
+      const titles=p.titles===true
+      result.calendar=calendarFile(open,now,titles)
+      stamp(m,actor,'Prepared calendar download',open.length+' open items · '+(titles?'with titles':'private labels'))
       break
     }
     case 'export':
