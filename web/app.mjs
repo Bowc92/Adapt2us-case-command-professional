@@ -276,7 +276,11 @@ function details(m) {
       (active?`<div class="split">${panel('Open calendar items',eventList(ev.filter(e=>!e.done),true),write?btn('addEvent','Add item','plus','link'):'')}${panel('Documents',docList(ds,true),editDocs?btn('draft','New draft','plus','link'):'')}</div>`:
         panel('Matter status',empty(m.status==='Intake'?'An attorney must review potential conflicts before work begins.':'Closed matters are read-only. A matter attorney can reopen this record.')))
   }
-  if(tab==='Calendar') body=panel('Calendar',eventList(ev,true),write?add('addEvent','Add item'):'')
+  if(tab==='Calendar') {
+    const download=law&&active&&ev.some(e=>!e.done)
+      ? '<div class="inset">'+btn('calendarExport','Download calendar','download','secondary')+'</div>' : ''
+    body=panel('Calendar',download+eventList(ev,true),write?add('addEvent','Add item'):'')
+  }
   if(tab==='Documents') body=panel('Documents',reviewNotice()+docList(ds),editDocs?add('draft','New draft'):'')
   if(tab==='Time') body=panel('Time entries',timeList(time.filter(e=>e.m===m)))
   if(tab==='Billing') body=statements(m)
@@ -543,6 +547,20 @@ function search() {
   term.oninput=show
   show()
 }
+function exportDates(m) {
+  const count=m.events.filter(e=>!e.done).length
+  dialog('Download calendar',note(count+' open items in this matter. Dates use the importing calendar’s local time. Check each time against the original. Changes will not sync.')+
+    note('The file is unencrypted. It uses “Private appointment” unless you include titles. A calendar service may upload imported items.')+
+    '<label class="check"><input type="checkbox" name="titles">Include item types and titles</label>'+
+    checkbox('confirmed','I authorize this sample calendar export.'),'Download .ics',async d=>{
+      const result=await save({action:'calendarExport',titles:!!d.titles,confirmed:!!d.confirmed},m,'Calendar file prepared')
+      const a=document.createElement('a')
+      a.href=URL.createObjectURL(new Blob([result.calendar],{type:'text/calendar;charset=utf-8'}))
+      a.download='sample-dates.ics'
+      a.click()
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+    })
+}
 function exportSummary(m) {
   dialog('Export summary',note('Download a JSON summary with party names, calendar items, time entries and current approved documents. Earlier versions and unapproved text are excluded.')+
     checkbox('confirmed','I authorize this sample export.'),'Download JSON',async d=>{
@@ -608,6 +626,7 @@ async function action(key,id) {
     case 'document':documentView(docs.find(d=>d.id===id));break
     case 'revise':{const doc=docs.find(d=>d.id===id);draft(doc.m,doc);break}
     case 'grant':manage(m);break
+    case 'calendarExport':exportDates(m);break
     case 'export':exportSummary(m);break
     case 'closeCase':case 'reopen':
       dialog(key==='reopen'?'Reopen matter':'Close matter',note(esc(m.title))+'<p>Closing keeps the record and history. Only a matter attorney can reopen it.</p>',

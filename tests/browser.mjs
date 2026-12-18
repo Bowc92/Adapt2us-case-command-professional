@@ -61,6 +61,17 @@ async function run(width,local) {
     await fill('title','Review agenda')
     await form('kind').selectOption('Deadline')
     await submit()
+    if(!remote) {
+      await find('[data-id=Calendar]').click()
+      await click('calendarExport')
+      await fits()
+      await form('confirmed').check()
+      const [file]=await Promise.all([page.waitForEvent('download'),submit()])
+      const dates=await readFile(await file.path(),'utf8')
+      assert.match(dates,/SUMMARY:\[Sample\] Private appointment/)
+      assert.doesNotMatch(dates,/Review agenda|Jordan Hayes|Fictional Co/)
+      await find('[data-id=Summary]').click()
+    }
     await click('toggle')
     await find('main .event').waitFor({state:'hidden'})
     await click('log')
