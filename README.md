@@ -16,6 +16,8 @@ An ADAPT2US workspace for attorneys and law firms. [Open the sample](https://ccp
 
 ## Run locally
 
+To hand off an active sample matter, open **Team → Manage access** and assign a seated attorney the Attorney role. Choose **Transfer lead**, select that attorney and confirm. You can move your open calendar items with the matter. The incoming owner controls matter access and can transfer the lead back. You keep your Attorney role. The matter history records the handoff.
+
 Use Node.js 24. No package installation is required for the application or unit tests.
 
 ```sh

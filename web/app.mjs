@@ -286,6 +286,11 @@ function details(m) {
   if(tab==='Billing') body=statements(m)
   if(tab==='Activity') body=panel('Matter history',activity([m]))
   if(tab==='Team') body=panel('Matter access',m.team.map(t=>`<div class="row">${avatar(t.id)}<span class="rowMain"><strong>${esc(person(t.id).name)}</strong><small>${esc(person(t.id).position)}</small></span>${esc(t.role)}</div>`).join(''),m.role==='Owner'?btn('grant','Manage access','clients','secondary'):'')
+  if(tab==='Team' && m.role==='Owner' && m.status==='Active') {
+    body+=panel('Lead attorney','<div class="inset">'+(successors(m).length?
+      btn('transferLead','Transfer lead','team','secondary'):
+      'To transfer the lead, give another seated attorney the Attorney role in Manage access.')+'</div>')
+  }
   return btn('back','Matters','left','link')+top(m.title,m.number+' · '+m.practice+' · Your role is '+m.role,actions)+
     `<div class="tabs">${tabs.map(t=>btn('tab',t,'',t===tab?'on':'',t)).join('')}</div>`+body
 }
@@ -518,6 +523,19 @@ function documentView(d) {
     (review?select('decision','Attorney decision',[['','Choose a decision'],'Approved','Changes requested'])+area('feedback','Review notes', '',500,false):''),
     review?'Record decision':'',data=>save({...data,action:'review',id:d.id,revision:d.versions.length},m,'Review recorded'))
 }
+function successors(m) {
+  return m.team.filter(t=>t.role==='Attorney' && person(t.id).attorney && person(t.id).seated)
+    .map(t=>[t.id,person(t.id).name])
+}
+function transferLead(m) {
+  const open=m.events.filter(e=>!e.done && e.assignee===w.user.id)
+  dialog('Transfer lead',note(esc(m.number)+' · '+esc(m.title))+
+    select('person','New lead attorney',[['','Choose an attorney'],...successors(m)])+
+    '<p>The new lead will manage access to this matter. You will remain on the team as an attorney.</p>'+
+    (open.length?'<label class="check"><input type="checkbox" name="moveOpen">Reassign my open calendar items ('+open.length+') to the new lead.</label>':'')+
+    checkbox('confirmed','I authorize this change of matter ownership.'),'Transfer lead',
+    d=>save({action:'transferLead',person:d.person,moveOpen:!!d.moveOpen,confirmed:!!d.confirmed},m,'Lead transferred'))
+}
 function manage(m) {
   const people=w.people.filter(p=>p.id!==m.lead&&(p.seated||m.team.some(t=>t.id===p.id)))
   if(!people.length) {dialog('Matter access',note('A firm administrator must assign another user a seat first.'));return}
@@ -626,6 +644,7 @@ async function action(key,id) {
     case 'document':documentView(docs.find(d=>d.id===id));break
     case 'revise':{const doc=docs.find(d=>d.id===id);draft(doc.m,doc);break}
     case 'grant':manage(m);break
+    case 'transferLead':transferLead(m);break
     case 'calendarExport':exportDates(m);break
     case 'export':exportSummary(m);break
     case 'closeCase':case 'reopen':

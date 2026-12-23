@@ -293,6 +293,25 @@ export function command(firm,session,p) {
       m.status='Active'
       stamp(m,actor,'Reopened matter')
       break
+    case 'transferLead': {
+      check(active && attorney && access==='Owner' && actor.id===m.lead && p.confirmed===true)
+      const successor=member(firm,p.person)
+      check(successor.attorney && seated(firm,successor.id) && role(m,successor.id)==='Attorney')
+      m.team.find(t=>t.id===actor.id).role='Attorney'
+      m.team.find(t=>t.id===successor.id).role='Owner'
+      m.lead=successor.id
+      let moved=0
+      if(p.moveOpen===true) {
+        for(const item of m.events) {
+          if(!item.done && item.assignee===actor.id) {
+            item.assignee=successor.id
+            moved++
+          }
+        }
+      }
+      stamp(m,actor,'Transferred matter lead',actor.name+' → '+successor.name+' · '+moved+' open items reassigned')
+      break
+    }
     case 'grant': {
       check(access==='Owner' && actor.attorney && p.person!==m.lead)
       const person=member(firm,p.person)
