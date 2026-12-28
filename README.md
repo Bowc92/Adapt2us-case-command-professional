@@ -36,9 +36,13 @@ Open [the local sample](http://127.0.0.1:4177/). Omit `--preview` for local pers
 
 ## Test accounts in separate browsers
 
-Use `node server.mjs --accounts` instead of the other server modes. This starts an empty fictional practice on the same loopback address with a separate database at `local/ccp-accounts.sqlite`. For a new database, copy the 30-minute administrator setup code from your own terminal. Choose **Use a setup or invitation code**, enter that code, choose a fictional username and create a unique test passphrase of 15–128 characters. Restarting before enrollment replaces the setup code.
+Use `node server.mjs --accounts` instead of the other server modes. This starts an empty fictional practice on the same loopback address with a separate database at `local/ccp-accounts.sqlite`.
 
-Use **Users & seats → Invite teammate**. The server displays a single-use code once. In another browser profile on the same machine, open the local sample and use that code to create a second local login. An invitation expires after 24 hours. No email is sent. Use **Team** on an individual matter to grant access. The local workspace checks for updates every five seconds. Releasing a seat ends that user's sessions. Reassigning the seat requires a fresh sign-in and restores prior matter grants.
+1. For a new database, choose a fictional firm name and administrator display name. Choose a plan or enter the number of seats, including the administrator. Check the monthly or annual firm price and select **Continue**. The plans are simulations and no payment is collected.
+2. Copy the 30-minute administrator setup code from your own terminal. Enter it, choose a fictional username and create a unique test passphrase of 15–128 characters. Restarting before enrollment replaces the setup code.
+3. To change the firm name, interval or seat count later, open your profile and choose **Practice & seats**. The administrator can add up to 250 seats in a single save. Enterprise allows additional batches. Shrinking removes only vacancies. Release assigned seats or cancel outstanding invitations yourself if necessary. Review the feature changes before confirming. The seat history records the change.
+
+Use **Users & seats → Invite teammate**. The server displays a single-use code once. In another browser profile on the same machine, open the local sample and choose **Use an invitation code** to create a second local login. An invitation expires after 24 hours. No email is sent. Use **Team** on an individual matter to grant access. The local workspace checks for updates every five seconds. Releasing a seat ends that user's sessions. Reassigning the seat requires a fresh sign-in and restores prior matter grants.
 
 Open your profile and choose **Sign-in settings** to review the last five account events, see the session expiry or end your other sessions. Changing your test passphrase requires the current passphrase and signs you out everywhere. Other users keep their sessions.
 
@@ -59,6 +63,7 @@ node tests/browser.mjs
 node tests/evidence-browser.mjs
 node tests/accounts-browser.mjs
 node tests/local-settings-browser.mjs
+node tests/firm-setup-browser.mjs
 node bundle.mjs
 ```
 

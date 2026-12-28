@@ -1,3 +1,4 @@
 web/** text eol=lf
 *.mjs text eol=lf
+account.css text eol=lf
 preview.json text eol=lf

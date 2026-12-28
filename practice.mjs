@@ -70,7 +70,7 @@ if(fileURLToPath(import.meta.url)===process.argv[1]){
     console.log('  Do not use client information or a real account password.\n')
     if(practice.code){
       console.log('  First sign-in')
-      console.log('  Select "Use a setup or invitation code".')
+      console.log('  Choose a fictional firm, seat count and sample plan. Select Continue.')
       console.log('  Copy this one-time administrator code. It expires in 30 minutes.\n')
       console.log('  '+practice.code+'\n')
       console.log('  Create your own test username and a test passphrase of 15-128 characters.')

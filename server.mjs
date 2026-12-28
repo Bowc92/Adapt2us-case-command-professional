@@ -6,7 +6,7 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {sample,demoSession} from './web/sample.mjs'
 import {command,view,RuleError} from './web/workflow.mjs'
-import {accountService,sessionCookie} from './accounts.mjs'
+import {accountService,sessionCookie,batch} from './accounts.mjs'
 import config from './preview.json' with { type:'json' }
 
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',svg:'image/svg+xml',txt:'text/plain'}
@@ -109,14 +109,16 @@ export function localServer(store,session) {
       if('http://'+req.headers.host!==origin || (req.headers.origin && req.headers.origin!==origin)
         || ['cross-site','same-site'].includes(req.headers['sec-fetch-site'])) return send(403,{error:'Local only.'})
       const name=req.url==='/'?'index.html':req.url.slice(1)
-      if(store?.auth && name==='account-entry.mjs' && req.method==='GET') {
-        return send(200,readFileSync(new URL('./account-entry.mjs',import.meta.url)),types.mjs)
+      if(store?.auth && ['account-entry.mjs','account.css'].includes(name) && req.method==='GET') {
+        return send(200,readFileSync(new URL('./'+name,import.meta.url)),name==='account.css'?types.css:types.mjs)
       }
       if(req.method==='GET' && config.files.includes(name)) {
         let data=readFileSync(new URL('./web/'+name,import.meta.url),'utf8')
         if(name==='index.html') {
           if(store) data=data.replace('<body>','<body data-local="'+token+'">')
-          if(store?.auth) data=data.replace('/app.mjs','/account-entry.mjs').replace('<body ','<body data-accounts="true" ')
+          if(store?.auth) data=data.replace('/app.mjs','/account-entry.mjs')
+            .replace('</head>','  <link rel="stylesheet" href="/account.css">\n</head>')
+            .replace('<body ','<body data-accounts="true" data-batch="'+batch+'" data-setup="'+store.auth.needsSetup()+'" ')
           if(logo) data=data.replace('<span id="wordmark">ADAPT2US</span>', '<img id="wordmark" src="/wordmark.webp" alt="ADAPT2US">')
         }
         return send(200,data,types[name.split('.').at(-1)])
@@ -147,6 +149,7 @@ export function localServer(store,session) {
       if(account) {
         let cookie=''
         if(body?.action==='signOutOthers') return send(200,store.auth.signOutOthers(identity,body))
+        if(body?.action==='updatePractice') return send(200,store.auth.updatePractice(identity,body))
         if(body?.action==='changePassword') await store.auth.changePassword(identity,body)
         else if(body?.action==='logout') store.auth.logout(identity,body.context)
         else cookie=await store.auth.authenticate(body)

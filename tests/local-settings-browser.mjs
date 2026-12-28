@@ -31,7 +31,7 @@ for(const [engine,channel,width] of [[chromium,'chrome',1360],[webkit,undefined,
   }))
   try{
     const first=await fresh()
-    await first.locator('.login .link').click()
+    await first.getByRole('button',{name:'Continue'}).click()
     await first.locator('[name=code]').fill(db.auth.bootstrap())
     await signIn(first,pass)
     const second=await fresh()

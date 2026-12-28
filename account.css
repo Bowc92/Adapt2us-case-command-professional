@@ -1,0 +1,52 @@
+/* Loaded only by the local test account server. */
+.signing main{padding:24px 16px 34px}
+.login{margin:clamp(0px,3vh,32px) auto;box-shadow:0 16px 45px #14243f0b}
+.login .brand{height:70px;margin:0;padding:0 24px}
+.login .publisher{display:block;width:clamp(68px,20vw,94px);height:auto;margin-left:auto;font-size:12px;letter-spacing:0;text-align:right}
+.login h1[tabindex="-1"]:focus,.dialogHead h2[tabindex="-1"]:focus{outline:none}
+.login form{gap:14px}
+.login .step{color:#0863ad;letter-spacing:.06em;font-weight:650;text-transform:uppercase;font-size:11px}
+.login h1{line-height:1.25;letter-spacing:-.025em}
+.login p,.practice-form p{margin:0}
+.onboarding h1{margin:5px 0}
+.onboarding p,.practice-form>p:not(.error){color:#526581;font-size:13px}
+.login .error:empty,.practice-form .error:empty{display:none}
+.practice-form .seat-fields{display:grid;grid-template-columns:minmax(0,1fr) 94px;gap:12px;align-items:end}
+.practice-form .seat-fields :is(select,input){height:43px}
+.practice-form .seat-fields select{appearance:none;padding-block:0;line-height:normal;background-image:linear-gradient(45deg,transparent 50%,#37567b 50%),linear-gradient(135deg,#37567b 50%,transparent 50%);background-repeat:no-repeat;background-size:5px 5px;background-position:right 15px center,right 10px center}
+.practice-form .seat-fields label select{padding-right:26px}
+.practice-form .seat-fields option:disabled{color:#616b7e}
+.billing-cycle{min-width:0;padding:0;margin:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.billing-cycle legend{padding:0;font-size:13px;font-weight:600;margin-bottom:6px}
+.billing-cycle label{position:relative;cursor:pointer}
+.billing-cycle input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.billing-cycle span{display:block;text-align:center;color:#364d6e;border:1px solid #c6d3e2;padding:10px 8px;border-radius:7px}
+.billing-cycle input:checked+span{background:#0e376d;color:white;border-color:#0e376d}
+.billing-cycle input:focus-visible+span{outline:3px solid #0963d4;outline-offset:2px}
+.seat-quote{padding:13px 15px;color:var(--nav);background:#f0f6fe;border-radius:10px;border:1px solid #d5e5f9}
+.seat-quote>div{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.seat-quote strong{font-size:18px;letter-spacing:-.02em;line-height:1.2}
+.seat-quote span,.seat-quote small{color:#455e7a;font-size:12px}
+.seat-quote p{font-weight:600;font-size:13px;line-height:1.5;margin-top:3px;color:#183863}
+.seat-quote small{display:block;margin-top:4px}
+.firm,.profile span:not(.avatar){overflow-wrap:anywhere}
+.profile span:not(.avatar){max-width:165px}
+.avatar{overflow:hidden;white-space:nowrap}
+@media(max-width:490px){
+ .signing main{padding:14px 10px}
+ .login{margin:0 auto}
+ .login .brand{height:62px;padding:0 16px}
+ .login form,.practice-form{gap:12px}
+ .login h1{font-size:22px}
+ .seat-quote{padding:12px}
+ .practice-form .seat-fields{grid-template-columns:minmax(0,1fr) 74px;gap:8px}
+ .practice-form .seat-fields :is(input,select){padding-inline:6px}
+}
+@media(max-width:410px){
+ .practice-form .seat-fields{grid-template-columns:1fr;gap:12px}
+}
+@media(forced-colors:active){
+ .practice-form .seat-fields select{appearance:auto;background-image:none}
+ .billing-cycle input:checked+span{outline:2px solid Highlight;outline-offset:-5px}
+ .billing-cycle input:focus-visible+span{border:2px dashed CanvasText}
+}

@@ -18,6 +18,8 @@ Client billing is separate from purchasing a software plan. All tiers can prepar
 
 Local users can review their own recent account events and session count, end other sessions or change their test passphrase. A successful passphrase change ends every session for that user. Forgotten passphrases cannot be recovered. The optional practice launcher stores its own fictional firm in the operating system user profile.
 
+The local administrator can choose a fictional firm name, administrator display name, seat count and billing interval at first enrollment. Existing administrators can adjust the firm name, seat count and interval in **Practice & seats**. The count includes the administrator and reserved invitations. The plan follows the seat range. Changes preserve current assignments and are recorded in seat history. The 250-seat limit applies to each batch of new seats. Larger Enterprise samples can add another batch.
+
 ## Evidence and handoff
 
 All three plans include an evidence timeline, local file comparison and a separately reviewed index. Assigned attorneys control approval, withholding and downloads. The index includes all current approvals even when the on-screen list is filtered. Viewers cannot see the register. Firm access alone grants no matter. Only the current owner can transfer an active matter to a seated attorney already on its team. Open calendar items can move with the lead. Historical work stays with its original author.

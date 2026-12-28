@@ -28,6 +28,10 @@ The Python prototype stays independent. Neither sample runtime imports old datab
 
 ## Local account isolation
 
+Only the account server serves `account-entry.mjs` and `account.css`. The initial page marks whether setup is needed. The server separately requires a live administrator code, no previous enrollment and an untouched practice before accepting custom setup. An invitation cannot set the firm name, tier or seat count. Legacy clients without setup fields retain the previous fictional defaults. New setup settings and seat history commit in the transaction that creates the first login and consumes the code.
+
+The server validates seats against the same catalog used for display. Updating a practice requires the current administrator, session context, confirmation and office revision. It preserves occupied seat identifiers, assignment tags and active reservations. Only vacant seats can be removed. Each save adds at most 250 new seats, with additional batches available on Enterprise. The adjusted office, change record and account event commit together. Member names, permissions and historical statements do not change during a resize.
+
 The on-device launcher uses a dedicated user profile directory, an exclusive lock on a separate empty SQLite file, and an available loopback port. The lock prevents concurrent launches of the same practice from changing its setup code. The older local test server still uses its existing repository database and port 4177. A separate cookie name prevents simultaneous samples on different ports from overwriting each other's login. Only use these test servers in a trusted local environment.
 
 Each account page receives an opaque tag tied to its session. The tag helps reject a stale settings form after a different browser login. Settings still require the live cookie, server header and seat. A passphrase change verifies the old passphrase and rechecks the login, assignment and credential inside the transaction. The update, revocation of the user's sessions and local audit entry commit together. The local account history records person, action and timestamp only and shows the latest five events to that user.
