@@ -16,6 +16,8 @@ The public invitation flow reserves seats and simulates acceptance or cancellati
 
 Client billing is separate from purchasing a software plan. All tiers can prepare sample USD fee statements for assigned matters. A staff member may prepare one and a matter attorney must approve it before download. Every line is rounded to the nearest cent. The same time cannot be reserved twice. A void restores the time and preserves the original statement in the matter. No bank, payment processor or email service is connected.
 
+Local users can review their own recent account events and session count, end other sessions or change their test passphrase. A successful passphrase change ends every session for that user. Forgotten passphrases cannot be recovered. The optional practice launcher stores its own fictional firm in the operating system user profile.
+
 ## Evidence and handoff
 
 All three plans include an evidence timeline, local file comparison and a separately reviewed index. Assigned attorneys control approval, withholding and downloads. The index includes all current approvals even when the on-screen list is filtered. Viewers cannot see the register. Firm access alone grants no matter. Only the current owner can transfer an active matter to a seated attorney already on its team. Open calendar items can move with the lead. Historical work stays with its original author.

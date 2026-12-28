@@ -125,12 +125,13 @@ export function localServer(store,session) {
       const account=store?.auth && name==='api/v1/account'
       if(!store || (!account && name!=='api/v1/workspace')) return send(404,{error:'Unavailable.'})
       if(req.headers['x-demo-session']!==token) return send(403,{error:'Reload the local sample.'})
-      const identity=store.auth?req.headers.cookie?.split(/; */).find(c=>c.startsWith(sessionCookie+'='))?.slice(sessionCookie.length+1):session
+      // Browser cookies share a hostname across ports. Keep existing 4177 logins and
+      // give the launcher and isolated test servers distinct names to avoid collisions.
+      const port=server.address().port
+      const cookieName=port===4177?sessionCookie:sessionCookie+'_'+port
+      const identity=store.auth?req.headers.cookie?.split(/; */).find(c=>c.startsWith(cookieName+'='))?.slice(cookieName.length+1):session
       if(req.method==='GET' && !account) return send(200,store.run(identity))
-      if(req.method==='GET' && account) {
-        store.auth.identity(identity)
-        return send(200,{signedIn:true})
-      }
+      if(req.method==='GET' && account) return send(200,store.auth.details(identity))
       if(req.method!=='POST' || req.headers.origin!==origin || req.headers['content-type']!=='application/json')
         return send(403,{error:'Invalid request.'})
       const bytes=[]
@@ -145,9 +146,11 @@ export function localServer(store,session) {
       catch {return send(400,{error:'Invalid JSON.'})}
       if(account) {
         let cookie=''
-        if(body?.action==='logout') store.auth.logout(identity)
+        if(body?.action==='signOutOthers') return send(200,store.auth.signOutOthers(identity,body))
+        if(body?.action==='changePassword') await store.auth.changePassword(identity,body)
+        else if(body?.action==='logout') store.auth.logout(identity,body.context)
         else cookie=await store.auth.authenticate(body)
-        res.setHeader('Set-Cookie',sessionCookie+'='+cookie+'; Path=/api/v1/; HttpOnly; SameSite=Strict; Max-Age='+(cookie?28800:0))
+        res.setHeader('Set-Cookie',cookieName+'='+cookie+'; Path=/api/v1/; HttpOnly; SameSite=Strict; Max-Age='+(cookie?28800:0))
         return send(200,{signedIn:!!cookie})
       }
       send(200,store.run(identity,body,{

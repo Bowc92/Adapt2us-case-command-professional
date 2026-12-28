@@ -40,7 +40,15 @@ Use `node server.mjs --accounts` instead of the other server modes. This starts 
 
 Use **Users & seats → Invite teammate**. The server displays a single-use code once. In another browser profile on the same machine, open the local sample and use that code to create a second local login. An invitation expires after 24 hours. No email is sent. Use **Team** on an individual matter to grant access. The local workspace checks for updates every five seconds. Releasing a seat ends that user's sessions. Reassigning the seat requires a fresh sign-in and restores prior matter grants.
 
-This development mode uses local credentials and simulated subscriptions. There is no identity verification, account recovery, real subscription activation or protected client storage. Use fictional data only.
+Open your profile and choose **Sign-in settings** to review the last five account events, see the session expiry or end your other sessions. Changing your test passphrase requires the current passphrase and signs you out everywhere. Other users keep their sessions.
+
+This development mode uses local credentials and simulated subscriptions. There is no identity verification, forgotten-passphrase recovery, real subscription activation or protected client storage. Use fictional data only.
+
+## Run a separate practice from your user profile
+
+Run `node practice.mjs` and open [the local practice](http://127.0.0.1:4187/) on this computer. On Windows the launcher also opens the default browser. Set `CCP_NO_OPEN=1` to skip browser launch. Use the same first-account steps above. Keep the terminal open while using the practice. Press Ctrl+C to stop it.
+
+The unencrypted file is `%LOCALAPPDATA%\ADAPT2US\Case Command Professional\Practice\practice.sqlite` on Windows or `~/.local/share/ADAPT2US/Case Command Professional/Practice/practice.sqlite` on other systems. Reopening the practice keeps users and seats. This database is separate from the repository, browser preview and `--accounts` sample.
 
 ## Verify
 
@@ -50,6 +58,7 @@ python -m unittest discover -s tests -v
 node tests/browser.mjs
 node tests/evidence-browser.mjs
 node tests/accounts-browser.mjs
+node tests/local-settings-browser.mjs
 node bundle.mjs
 ```
 

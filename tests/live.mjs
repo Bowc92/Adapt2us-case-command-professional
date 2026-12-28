@@ -41,7 +41,7 @@ for(const f of Object.values(build.files)) {
   }
   console.log('MATCH',f.name,hash.slice(0,12))
 }
-for(const name of ['api/v1/workspace','api/v1/account','local/ccp-demo.sqlite','local/ccp-accounts.sqlite','server.mjs','account-entry.mjs','accounts.mjs','preview.json']) {
+for(const name of ['api/v1/workspace','api/v1/account','local/ccp-demo.sqlite','local/ccp-accounts.sqlite','server.mjs','account-entry.mjs','accounts.mjs','practice.mjs','practice.sqlite','preview.json']) {
   const r=await get(name)
   if(gated&&r.status===302)checkGate(r,name)
   else assert.equal(r.status,404,name)

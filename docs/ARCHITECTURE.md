@@ -28,6 +28,10 @@ The Python prototype stays independent. Neither sample runtime imports old datab
 
 ## Local account isolation
 
+The on-device launcher uses a dedicated user profile directory and loopback port 4187. The older local test server still uses its existing repository database and port 4177. A separate cookie name prevents simultaneous samples on different ports from overwriting each other's login. Only use these test servers in a trusted local environment.
+
+Each account page receives an opaque tag tied to its session. The tag helps reject a stale settings form after a different browser login. Settings still require the live cookie, server header and seat. A passphrase change verifies the old passphrase and rechecks the login, assignment and credential inside the transaction. The update, revocation of the user's sessions and local audit entry commit together. The local account history records person, action and timestamp only and shows the latest five events to that user.
+
 The account server binds to 127.0.0.1. A distinct SQLite application ID prevents opening account files in fixed-persona mode. Each single-use invitation reserves one seat. The server stores a digest of the code separately from the workspace. Successful enrollment consumes it and writes the new account, seat assignment and audit record in one transaction. The first local administrator uses a short-lived bootstrap code. This identifies only the holder of that local code.
 
 On reassignment the server issues a new seat identifier. A stale request from a previous assignment fails even if another tab signs the same person back in. The seat identifier is a concurrency check. Session verification, product scope, firm, membership and matter permissions are still required.
