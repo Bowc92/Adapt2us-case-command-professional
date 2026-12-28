@@ -46,7 +46,7 @@ This development mode uses local credentials and simulated subscriptions. There 
 
 ## Run a separate practice from your user profile
 
-Run `node practice.mjs` and open [the local practice](http://127.0.0.1:4187/) on this computer. On Windows the launcher also opens the default browser. Set `CCP_NO_OPEN=1` to skip browser launch. Use the same first-account steps above. Keep the terminal open while using the practice. Press Ctrl+C to stop it.
+Run `node practice.mjs` and open the local address printed in the terminal on this computer. It uses an available port which can change between launches. Use the same address in both browser profiles. On Windows the launcher also opens the default browser. Set `CCP_NO_OPEN=1` to skip browser launch. Use the same first-account steps above. Keep the terminal open while using the practice. Press Ctrl+C to stop it.
 
 The unencrypted file is `%LOCALAPPDATA%\ADAPT2US\Case Command Professional\Practice\practice.sqlite` on Windows or `~/.local/share/ADAPT2US/Case Command Professional/Practice/practice.sqlite` on other systems. Reopening the practice keeps users and seats. This database is separate from the repository, browser preview and `--accounts` sample.
 

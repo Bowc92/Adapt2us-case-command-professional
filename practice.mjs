@@ -4,6 +4,7 @@ import {homedir} from 'node:os'
 import {isAbsolute,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
+import {DatabaseSync} from 'node:sqlite'
 import {localServer,storage} from './server.mjs'
 
 export function practiceDirectory() {
@@ -11,11 +12,20 @@ export function practiceDirectory() {
   if(!root||!isAbsolute(root))throw Error('Local profile directory unavailable.')
   return join(root,'ADAPT2US','Case Command Professional','Practice')
 }
-export async function openPractice(directory,port=4187) {
+export async function openPractice(directory,port=0) {
   mkdirSync(directory,{recursive:true,mode:0o700})
-  const db=storage(join(directory,'practice.sqlite'),{accounts:true})
-  const server=localServer(db)
+  // The OS chooses a free loopback port. Hold a separate, empty SQLite file
+  // exclusively so the lock is per practice and vanishes even after a crash.
+  const lock=new DatabaseSync(join(directory,'launcher-lock.sqlite'))
+  let db,server
   try{
+    try{lock.exec('BEGIN EXCLUSIVE')}
+    catch(err){
+      if(err.errcode===5)throw Object.assign(Error('Practice already open.'),{code:'CCP_RUNNING'})
+      throw err
+    }
+    db=storage(join(directory,'practice.sqlite'),{accounts:true})
+    server=localServer(db)
     await new Promise((resolve,reject)=>{
       server.once('error',reject)
       server.listen(port,'127.0.0.1',()=>{
@@ -30,12 +40,13 @@ export async function openPractice(directory,port=4187) {
     return {url,code,stop(){
       if(stopping)return
       stopping=true
-      server.close(()=>db.close())
+      server.close(()=>{db.close();lock.close()})
       server.closeAllConnections()
     }}
   }catch(err){
-    if(server.listening)server.close()
-    db.close()
+    if(server?.listening)server.close()
+    db?.close()
+    lock.close()
     throw err
   }
 }
@@ -70,8 +81,8 @@ if(fileURLToPath(import.meta.url)===process.argv[1]){
     for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>practice.stop())
     openBrowser(practice.url)
   }catch(err){
-    console.error(err.code==='EADDRINUSE'
-      ?'The practice port is in use. Check for an open practice window or close the other process using port 4187.'
+    console.error(err.code==='CCP_RUNNING'
+      ?'This practice is already running. Use the local address in the first practice window.'
       :'The practice could not start. Verify the local profile folder, permissions and database. Keep your existing files.')
     process.exitCode=1
   }

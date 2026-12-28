@@ -28,7 +28,7 @@ The Python prototype stays independent. Neither sample runtime imports old datab
 
 ## Local account isolation
 
-The on-device launcher uses a dedicated user profile directory and loopback port 4187. The older local test server still uses its existing repository database and port 4177. A separate cookie name prevents simultaneous samples on different ports from overwriting each other's login. Only use these test servers in a trusted local environment.
+The on-device launcher uses a dedicated user profile directory, an exclusive lock on a separate empty SQLite file, and an available loopback port. The lock prevents concurrent launches of the same practice from changing its setup code. The older local test server still uses its existing repository database and port 4177. A separate cookie name prevents simultaneous samples on different ports from overwriting each other's login. Only use these test servers in a trusted local environment.
 
 Each account page receives an opaque tag tied to its session. The tag helps reject a stale settings form after a different browser login. Settings still require the live cookie, server header and seat. A passphrase change verifies the old passphrase and rechecks the login, assignment and credential inside the transaction. The update, revocation of the user's sessions and local audit entry commit together. The local account history records person, action and timestamp only and shows the latest five events to that user.
 

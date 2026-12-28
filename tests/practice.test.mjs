@@ -24,7 +24,12 @@ test('launcher uses loopback, keeps local files private and preserves setup and 
   const {origin,hostname,port}=new URL(service.url)
   assert.equal(hostname,'127.0.0.1')
   assert.ok(service.code?.length===43)
-  await assert.rejects(openPractice(root,Number(port)),{code:'EADDRINUSE'})
+  await assert.rejects(openPractice(root),{code:'CCP_RUNNING'})
+  const other=join(root,'other')
+  await assert.rejects(openPractice(other,Number(port)),{code:'EADDRINUSE'})
+  const parallel=await openPractice(other)
+  assert.notEqual(service.url,parallel.url)
+  await stop(parallel)
   const html=await (await fetch(service.url)).text()
   assert.ok(!html.includes(service.code))
   for(const path of ['practice.mjs','practice.sqlite','accounts.mjs','server.mjs','preview.json','local/practice.sqlite']){
