@@ -65,6 +65,11 @@ export function evidenceTools({esc,fmt,icon,person,btn,empty,panel,dialog,input,
       </div>`
     return panel(head,summary+tools+'<div id="evidence-rows">'+rows(matches)+'</div>',create,'evidence')
   }
+  function focusEntry(id) {
+    const target=Array.from(document.querySelectorAll('#evidence-rows [data-action="evidence-view"]')).find(el=>el.dataset.id===id)
+    // An active filter can hide a new or just-reviewed entry.
+    ;(target||document.getElementById('evidence-search'))?.focus()
+  }
   function edit(m,item) {
     const v=item?latest(item):{}
     const attachment=globalThis.crypto?.subtle?`<div class="fingerprint"><label>${v.fingerprint?'Replace fingerprint':'Fingerprint a fictional file'} <small>Optional</small>
@@ -82,7 +87,8 @@ export function evidenceTools({esc,fmt,icon,person,btn,empty,panel,dialog,input,
         const file=form.querySelector('#evidence-file')?.files[0]
         const digest=file?await fingerprint(file):v.fingerprint||''
         if(!form.isConnected||!modal.open) return
-        await save({...p,action:'registerEvidence',id:item?.id,revision:item?.versions.length,fingerprint:digest},m,'Entry saved for attorney review')
+        const result=await save({...p,action:'registerEvidence',id:item?.id,revision:item?.versions.length,fingerprint:digest},m,'Entry saved for attorney review')
+        focusEntry(result.item)
       })
   }
   function publicFields(v) {
@@ -135,8 +141,11 @@ export function evidenceTools({esc,fmt,icon,person,btn,empty,panel,dialog,input,
         'This entry will stay in the internal history and be excluded from future indexes. Files already downloaded cannot be recalled.')+
       area('reason',approve?'Internal review note (optional)':'Internal reason','',500,!approve)+
       checkbox('confirmed','I reviewed this entry and confirm this decision.'),action,
-      p=>save({action:'reviewEvidence',id:item.id,revision:item.versions.length,decision:approve?'Approved':'Withheld',
-        reason:p.reason,confirmed:!!p.confirmed},m,approve?'Approved for the evidence index':'Withheld from the evidence index'))
+      async p=>{
+        await save({action:'reviewEvidence',id:item.id,revision:item.versions.length,decision:approve?'Approved':'Withheld',
+          reason:p.reason,confirmed:!!p.confirmed},m,approve?'Approved for the evidence index':'Withheld from the evidence index')
+        focusEntry(item.id)
+      })
   }
   function download(m) {
     const entries=indexRows(m)
@@ -151,6 +160,7 @@ export function evidenceTools({esc,fmt,icon,person,btn,empty,panel,dialog,input,
           {type:json?'application/json':'text/plain;charset=utf-8'}))
         a.download=m.number+'-sample-index.'+(json?'json':'txt')
         a.click()
+        document.querySelector('[data-action="evidence-index"]')?.focus({preventScroll:true})
         setTimeout(()=>URL.revokeObjectURL(a.href),5000)
       })
   }
