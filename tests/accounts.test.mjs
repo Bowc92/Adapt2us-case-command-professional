@@ -12,6 +12,28 @@ import {command,view} from '../web/workflow.mjs'
 const password=randomBytes(25).toString('hex')
 const invite={action:'invite',position:'Paralegal',name:'Test user'}
 const join=(service,handle,code)=>service.authenticate({action:'join',handle,code,password})
+test('one invite survives simultaneous acceptance only once, across two isolated offices',async t=>{
+  const dir=mkdtempSync(joinPath(tmpdir(),'ccp-concurrent-'))
+  const firms=['north','south'].map(n=>storage(joinPath(dir,n+'.sqlite'),{accounts:true}))
+  t.after(()=>{for(const db of firms)db.close();rmSync(dir,{recursive:true,force:true})})
+  const [a,b]=firms
+  const [owner,other]=await Promise.all(firms.map(db=>join(db.auth,'owner',db.auth.bootstrap())))
+  const office=()=>a.run(owner).workspace.office
+  const issue=a.run(owner,{...invite,version:office().version}).result
+  const prior=JSON.stringify(b.run(other).workspace.office.seats)
+  await assert.rejects(join(b.auth,'foreign',issue.code),{status:400})
+  const results=await Promise.allSettled(['one','two'].map(id=>join(a.auth,id,issue.code)))
+  const accepted=results.filter(x=>x.status==='fulfilled')
+  assert.equal(accepted.length,1)
+  const person=accepted[0].value
+  const holder=a.run(person).workspace.user.id
+  const seats=office().seats.filter(x=>x.holder===holder)
+  assert.equal(seats.length,1)
+  assert.throws(()=>b.run(person),{status:401})
+  a.run(owner,{action:'release',id:seats[0].id,version:office().version})
+  assert.throws(()=>a.run(person),{status:401})
+  assert.equal(JSON.stringify(b.run(other).workspace.office.seats),prior)
+})
 test('seat reservation enforces capacity, expiry, administration and one acceptance',()=>{
   const f=sample(),s=demoSession()
   const edit=p=>command(f,s,{version:f.office.version,...p})

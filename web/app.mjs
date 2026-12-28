@@ -36,10 +36,14 @@ function toast(message) {
 }
 async function request(p) {
   if(token) {
-    const r=await fetch('/api/v1/workspace',{method:p?'POST':'GET',
-      headers:{'Content-Type':'application/json','X-Demo-Session':token,...(accounts&&w?{'X-Active-Person':w.user.id}:{})},body:p?JSON.stringify(p):undefined})
+    const headers={'Content-Type':'application/json','X-Demo-Session':token}
+    if(accounts&&w) {
+      headers['X-Active-Person']=w.user.id
+      if(w.seatAssignment) headers['X-Active-Seat']=w.seatAssignment
+    }
+    const r=await fetch('/api/v1/workspace',{method:p?'POST':'GET',headers,body:p?JSON.stringify(p):undefined})
     const data=await r.json()
-    if(accounts&&(r.status===401||r.ok&&w&&w.user.id!==data.workspace.user.id)) {
+    if(accounts&&(r.status===401||r.ok&&w&&changedAccount(w,data.workspace))) {
       location.replace('/')
       throw new Error('Session changed.')
     }
@@ -50,6 +54,9 @@ async function request(p) {
   const result=p?command(firm,session,p):{}
   w=view(firm,session)
   return result
+}
+function changedAccount(before,next) {
+  return before.user.id!==next.user.id||before.seatAssignment!==next.seatAssignment
 }
 function lists() {
   const flat=key=>w.matters.flatMap(m=>m[key].map(e=>({...e,m})))
@@ -405,10 +412,12 @@ function manageTeam(key,id) {
   } else {
     const [title,hint]={
       seat:['Add seat','Create one vacant sample seat. No payment will be taken.'],
-      release:['Release seat','This immediately blocks access to all matters for this user. Assignments and grants are retained.'],
+      release:['Release seat','This immediately blocks firm access. Matter grants are retained. Reassigning a seat restores those grants.'],
       removeSeat:['Remove seat','Remove one vacant seat. Users and matter records are preserved.']
     }[key]
-    dialog(title,note(hint),title,()=>update({action:key,id},'Seats updated'))
+    const member=key==='release'?person(o.seats.find(s=>s.id===id).holder):null
+    const label=member?'<strong>'+esc(member.name)+'</strong> · '+esc(member.position):''
+    dialog(title,label+note(hint),title,()=>update({action:key,id},'Seats updated'))
   }
 }
 function render() {
@@ -457,7 +466,7 @@ function dialog(title,content,submit='',callback) {
     try {
       const data=Object.fromEntries(new FormData(form))
       await callback(data,form)
-    } catch(err) {modal.querySelector('.error').textContent=err.message}
+      } catch(err) {if(modal.open&&form.isConnected) form.querySelector('.error').textContent=err.message}
     finally {if(submitter) submitter.disabled=false}
   }
   if(!modal.open) modal.showModal()
@@ -695,7 +704,7 @@ if(accounts) {
       }
       const {workspace:next}=await r.json()
       if(w!==before) return
-      if(before.user.id!==next.user.id) return location.replace('/')
+      if(changedAccount(before,next)) return location.replace('/')
       if(JSON.stringify(next)===JSON.stringify(before)) return
       const revoked=before.matters.some(m=>!next.matters.some(n=>n.id===m.id&&n.role===m.role))
       if(!revoked&&(modal.open||main.querySelector('input:focus,textarea:focus,select:focus'))) return

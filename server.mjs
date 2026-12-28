@@ -2,7 +2,7 @@
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync, mkdirSync, existsSync} from 'node:fs'
-import {randomBytes} from 'node:crypto'
+import {randomBytes,randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {sample,demoSession} from './web/sample.mjs'
 import {command,view,RuleError} from './web/workflow.mjs'
@@ -59,21 +59,35 @@ export function storage(path,{accounts=false}={}) {
     db.prepare('UPDATE firms SET data=? WHERE tenant=?').run(JSON.stringify(firm),firm.id)
   }
   const auth=accounts?accountService(db,transaction,load,save):null
-  function run(identity,body) {
+  function run(identity,body,expected) {
     return transaction(()=>{
       const session=auth?auth.identity(identity):identity
       const firm=load(session.tenant)
+      // A second tab may sign back in as the same person after a release. Tie
+      // open forms to the assignment they started with as well as the person.
+      const assignment=auth?firm.office.seats.find(s=>s.holder===session.subject)?.assignment??'initial':null
+      // Legacy tabs omit the header. They can only represent an original seat.
+      if(auth && expected && (expected.person!==session.subject ||
+        (expected.assignment??'initial')!==assignment)) {
+        throw new RuleError('The active account or seat changed. Reload the workspace.',401)
+      }
       if(auth && ['simulateAccept','person'].includes(body?.action)) throw new RuleError('Use an invitation to join this firm.',403)
       const released=body?.action==='release'?firm.office.seats.find(s=>s.id===body.id)?.holder:null
       const result=body===undefined?{}:command(firm,session,body)
       if(result.id||result.office) {
         if(auth) {
-          if(released) result.released=released
+          if(body.action==='assign') firm.office.seats.find(s=>s.id===body.id).assignment=randomUUID()
+          if(released) {
+            delete firm.office.seats.find(s=>s.id===body.id).assignment
+            result.released=released
+          }
           auth.afterAction(firm,result,body)
         }
         save(firm,result)
       }
-      return {workspace:view(firm,session),result}
+      const workspace=view(firm,session)
+      if(auth) workspace.seatAssignment=assignment
+      return {workspace,result}
     })
   }
   return {close:()=>db.close(),run,auth}
@@ -136,9 +150,9 @@ export function localServer(store,session) {
         res.setHeader('Set-Cookie',sessionCookie+'='+cookie+'; Path=/api/v1/; HttpOnly; SameSite=Strict; Max-Age='+(cookie?28800:0))
         return send(200,{signedIn:!!cookie})
       }
-      if(store.auth && req.headers['x-active-person']!==store.auth.identity(identity).subject)
-        return send(401,{error:'The active account changed. Sign in again.'})
-      send(200,store.run(identity,body))
+      send(200,store.run(identity,body,{
+        person:req.headers['x-active-person'],assignment:req.headers['x-active-seat']
+      }))
     } catch(err) {
       if(err instanceof RuleError) send(err.status,{error:err.message})
       else send(500,{error:'Could not save. Reload the local sample.'})
