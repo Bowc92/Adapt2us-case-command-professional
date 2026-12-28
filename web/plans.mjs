@@ -17,6 +17,7 @@ export const features=[
   ['access','Users, seats and matter permissions'],
   ['conflicts','Intake and conflict review'],
   ['calendar','Calendar and deadlines'],
+  ['evidence','Evidence timeline and approved index'],
   ['time','Billable and non-billable time'],
   ['history','Audit history and approved export'],
   ['documents','Versioned document review'],

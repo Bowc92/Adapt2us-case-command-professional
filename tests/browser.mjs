@@ -4,8 +4,10 @@ import {pathToFileURL} from 'node:url'
 import {readFile} from 'node:fs/promises'
 import {localServer,storage} from '../server.mjs'
 import {demoSession} from '../web/sample.mjs'
-const {chromium}=await import(process.env.PLAYWRIGHT_PATH?pathToFileURL(process.env.PLAYWRIGHT_PATH):'playwright-core')
-const browser=await chromium.launch({channel:'chrome',headless:true})
+const {chromium,webkit}=await import(process.env.PLAYWRIGHT_PATH?pathToFileURL(process.env.PLAYWRIGHT_PATH):'playwright-core')
+const browserName=process.env.CCP_BROWSER||'chrome'
+const browser=browserName==='webkit'?await webkit.launch({headless:true}):
+  await chromium.launch({channel:browserName,headless:true})
 const remote=process.argv[2]
 if(remote && remote!=='https://ccp.adapt2us.com/') throw Error('Unexpected preview host')
 async function run(width,local) {
@@ -41,6 +43,7 @@ async function run(width,local) {
   }
   try {
     await page.goto(url)
+    if(remote&&new URL(page.url()).origin!==new URL(remote).origin)throw Error('Access is gated. Run the workflow against a local sample and check the public routes separately.')
     await find('h1').waitFor()
     await fits()
     requests.length=0
@@ -227,7 +230,7 @@ async function run(width,local) {
       await fits()
     }
     assert.deepEqual(errors,[])
-    console.log('PASS',width,local?'SQLite':remote?'live sample':'static sample')
+    console.log('PASS',browserName,width,local?'SQLite':remote?'live sample':'static sample')
   } catch(err) {
     console.error(width,errors,await find('dialog .error').allTextContents())
     throw err

@@ -22,9 +22,15 @@ test('one invite survives simultaneous acceptance only once, across two isolated
   const issue=a.run(owner,{...invite,version:office().version}).result
   const prior=JSON.stringify(b.run(other).workspace.office.seats)
   await assert.rejects(join(b.auth,'foreign',issue.code),{status:400})
-  const results=await Promise.allSettled(['one','two'].map(id=>join(a.auth,id,issue.code)))
+  // Exercise the transaction in two services, independent of each instance's busy flag.
+  const otherConnection=storage(joinPath(dir,'north.sqlite'),{accounts:true})
+  firms.push(otherConnection)
+  const results=await Promise.allSettled([join(a.auth,'one',issue.code),join(otherConnection.auth,'two',issue.code)])
   const accepted=results.filter(x=>x.status==='fulfilled')
   assert.equal(accepted.length,1)
+  assert.equal(results.find(x=>x.status==='rejected').reason.status,400)
+  assert.equal(a.run(owner).workspace.people.length,2)
+  assert.equal(office().audit.filter(entry=>entry.action==='Accepted invitation').length,1)
   const person=accepted[0].value
   const holder=a.run(person).workspace.user.id
   const seats=office().seats.filter(x=>x.holder===holder)

@@ -1,4 +1,6 @@
 import {icon} from './icons.mjs'
+import {evidenceTools} from './evidence.mjs'
+import {evidenceState} from './workflow.mjs'
 import {catalog,amount,price,planById,range,features,included} from './plans.mjs'
 import {jobTitles,fee,hourlyCents,unbilled} from './workflow.mjs'
 import {sample,demoSession} from './sample.mjs'
@@ -70,6 +72,7 @@ function linkedPage() {
   return location.hash==='#plans'?'plans':'overview'
 }
 function navigate(target,id='',mode='All',updateUrl=true) {
+  evidence.reset()
   const hash=['plans','team','billing'].includes(target)?'#'+target:''
   if(updateUrl&&location.hash!==hash) history.pushState(null,'',location.pathname+hash)
   modal.close()
@@ -81,6 +84,7 @@ function navigate(target,id='',mode='All',updateUrl=true) {
 }
 function frame() {
   const pending=included(w.plan,'documents')?docs.filter(d=>d.state==='Pending').length:0
+  const pendingEvidence=evidenceQueue().length>0
   $('#nav').innerHTML=`<div class="firm">${icon('building',20)}${esc(w.name)}</div>
   <div class="navTitle">Workspace</div>`+Object.entries(navItems).map(([key,label])=>{
     if(key==='conflict' && !w.user.attorney) return ''
@@ -95,7 +99,7 @@ function frame() {
     <button class="search" aria-label="Search workspace" data-action="search">${icon('search')}<span>Search matters, clients, documents…</span><kbd>Ctrl K</kbd></button>
     <div class="spacer"></div>
     <button class="preview" data-action="help">${token?'Local sample':'Sample only'}<span> · ${token?'Saved locally':'Resets on reload'}</span></button>
-    <button class="icon alerts" data-action="alerts" aria-label="Notifications">${icon('bell',21)}${pending||events.some(e=>!e.done&&e.day<=today())?'<i></i>':''}</button>
+    <button class="icon alerts" data-action="alerts" aria-label="Notifications">${icon('bell',21)}${pending||pendingEvidence||events.some(e=>!e.done&&e.day<=today())?'<i></i>':''}</button>
     <button class="profile" data-action="profile" aria-label="Preview profile">${avatar(w.user.id)}<span>${esc(w.user.name)}<small>${esc(w.user.position)}</small></span>${icon('down',15)}</button>`
 }
 function top(title,sub,actions='') {
@@ -108,6 +112,15 @@ const panel=(title,body,extra='',cls='')=>`<section class="panel ${cls}"><div cl
 const weekTime=()=>time.filter(e=>e.day>=monday(today())&&e.day<=today())
 function stat(action,title,amount,caption,ic,tone) {
   return `<button class="stat ${tone}" data-action="${action}"><span class="tile">${icon(ic,21)}</span><span>${title}<strong>${amount}</strong><small>${caption}</small></span></button>`
+}
+function evidenceQueue() {
+  return w.matters.filter(m=>isLaw(m)&&m.status==='Active').map(m=>({
+    m,count:m.evidence.filter(item=>evidenceState(item)==='Pending').length
+  })).filter(row=>row.count)
+}
+function evidenceLinks() {
+  return evidenceQueue().map(({m,count})=>
+    `<button class="row" data-action="openRegister" data-id="${m.id}"><span class="fileIcon">${icon('folder',21)}</span><span class="rowMain"><strong>${esc(m.title)}</strong><small>${count} pending evidence ${count===1?'entry':'entries'}</small></span>${icon('right',16)}</button>`).join('')
 }
 function overview() {
   const open=w.matters.filter(m=>m.status==='Active')
@@ -126,7 +139,7 @@ function overview() {
     ${overdue.length?btn('overdue',overdue.length+' overdue calendar items · Review now','bell','warning'):''}
     <div class="split">
       ${panel('Agenda',weekBar()+eventList(events.filter(e=>e.day===day)),link('nav','View calendar','calendar'),'agenda')}
-      ${panel('Review queue',included(w.plan,'documents')?docList(pending.slice(0,4),true):reviewNotice(),included(w.plan,'documents')?link('pending','View all'):'','queue')}
+      ${panel('Review queue',evidenceLinks()+(included(w.plan,'documents')?docList(pending.slice(0,4),true):reviewNotice()),included(w.plan,'documents')?link('pending','Documents'):'','queue')}
     </div>`+
     panel('Recent matters',matterTable([...w.matters].sort((a,b)=>b.updated.localeCompare(a.updated)).slice(0,5)),link('nav','All matters','matters'))
 }
@@ -268,7 +281,8 @@ async function statementAction(action,id) {
     voiding?'Void statement':'Record approval',data=>save({...data,action,id,confirmed:!!data.confirmed},m,'Statement updated'))
 }
 function details(m) {
-  const tabs=['Summary','Calendar','Documents','Time',...(m.role==='Viewer'?[]:['Billing']),'Team','Activity']
+  const canSeeEvidence=m.role!=='Viewer'&&m.status!=='Intake'&&included(w.plan,'evidence')
+  const tabs=['Summary','Calendar',...(canSeeEvidence?['Evidence']:[]),'Documents','Time',...(m.role==='Viewer'?[]:['Billing']),'Team','Activity']
   const ev=events.filter(e=>e.m===m), ds=docs.filter(d=>d.m===m)
   const write=writes(m),law=isLaw(m),active=m.status==='Active'
   const editDocs=write&&included(w.plan,'documents')
@@ -289,6 +303,12 @@ function details(m) {
     body=panel('Calendar',download+eventList(ev,true),write?add('addEvent','Add item'):'')
   }
   if(tab==='Documents') body=panel('Documents',reviewNotice()+docList(ds),editDocs?add('draft','New draft'):'')
+  if(tab==='Summary'&&canSeeEvidence) {
+    const pending=m.evidence.filter(item=>evidenceState(item)==='Pending').length
+    body+=`<button class="evidence-shortcut" data-action="tab" data-id="Evidence">
+      ${icon('folder',21)}<span>Evidence timeline<small>${m.evidence.length} recorded · ${pending} awaiting review</small></span>${icon('right',18)}</button>`
+  }
+  if(tab==='Evidence'&&canSeeEvidence) body=evidence.timeline(m)
   if(tab==='Time') body=panel('Time entries',timeList(time.filter(e=>e.m===m)))
   if(tab==='Billing') body=statements(m)
   if(tab==='Activity') body=panel('Matter history',activity([m]))
@@ -299,7 +319,8 @@ function details(m) {
       'To transfer the lead, give another seated attorney the Attorney role in Manage access.')+'</div>')
   }
   return btn('back','Matters','left','link')+top(m.title,m.number+' · '+m.practice+' · Your role is '+m.role,actions)+
-    `<div class="tabs">${tabs.map(t=>btn('tab',t,'',t===tab?'on':'',t)).join('')}</div>`+body
+    `<div class="tabs" role="group" aria-label="Matter sections">${tabs.map(t=>
+      '<button data-action="tab" data-id="'+t+'" aria-pressed="'+(t===tab)+'" class="'+(t===tab?'on':'')+'">'+t+'</button>').join('')}</div>`+body
 }
 function conflictResults(result) {
   return `<div class="notice">Name matches are a starting point. Review aliases, relationships and restricted records separately.</div>
@@ -339,6 +360,14 @@ function pricing() {
     ${features.map(([key,name])=>`<div class="compareRow"><span>${name}</span>${tiers.map(plan=>included(plan.id,key)?`<span class="yes" aria-label="Included">${icon('check',19)}</span>`:'<span aria-label="Unavailable">—</span>').join('')}</div>`).join('')}</div>`)}
     <div class="contact"><div><strong>Questions about a plan?</strong><small>Share business contact details only. Keep client and case information private.</small></div><a class="secondary" href="https://adapt2us.com/contact/" rel="noopener noreferrer" target="_blank">Contact ADAPT2US ↗</a></div>`
 }
+function responsibilities(id) {
+  // Firm administration alone does not grant access to a restricted matter.
+  const active=w.matters.filter(m=>m.status==='Active')
+  const leads=active.filter(m=>m.lead===id).length
+  const open=active.reduce((n,m)=>n+m.events.filter(e=>!e.done&&e.assignee===id).length,0)
+  if(!leads&&!open) return ''
+  return `In matters you can see, this person leads ${leads} active ${leads===1?'matter':'matters'} and has ${open} open calendar ${open===1?'item':'items'}.`
+}
 function team() {
   const office=w.office, seats=office.seats, plan=planById(office.plan)
   const free=seats.filter(s=>!s.holder&&!s.invitation)
@@ -363,7 +392,7 @@ function team() {
        <small>Seat ${i+1} · ${p?esc(p.position):'Available'}${s.holder===office.manager?' · Administrator':''}</small></span>
        ${p?(p.id!==office.manager?btn('release','Release','','link',s.id):''):`<div class="actions">${waiting.length?btn('assign','Assign','','link',s.id):btn('invite','Invite','','link',s.id)}${seats.length>(plan.min||1)?ib('removeSeat','Remove vacant seat','close',s.id):''}</div>`}</div>`
     }).join(''))+
-    (waiting.length?panel('Users without seats',waiting.map(p=>`<div class="row seat">${avatar(p.id)}<span class="rowMain"><strong>${esc(p.name)}</strong><small>${esc(p.position)} · No access</small></span>
+    (waiting.length?panel('Users without seats',waiting.map(p=>`<div class="row seat">${avatar(p.id)}<span class="rowMain"><strong>${esc(p.name)}</strong><small>${esc(p.position)} · No access</small><small class="responsibility">${responsibilities(p.id)}</small></span>
     ${free.length?btn('assignUser','Assign seat','','link',p.id):''}</div>`).join('')):'')+
     panel('Seat history',office.audit.map(a=>`<div class="row"><span class="rowMain"><strong>${esc(a.action)} · ${esc(a.detail)}</strong><small>${esc(person(a.actor).name)} · ${new Date(a.at).toLocaleString()}</small></span></div>`).join('')||empty('No seat changes yet.'))
 }
@@ -384,7 +413,7 @@ function manageTeam(key,id) {
     }
     dialog('Try '+plan.name,note(range(plan)+' · '+price(amount(plan,cycle))+' · '+cycle)+
       '<p>This change only affects the sample. Vacant seats adjust to fit the plan. Occupied seats are preserved.</p>'+
-      (plan.id==='essentials'?'<p>Document history stays readable. Drafting and review will be disabled.</p>':''),'Apply to sample',
+      (plan.id==='essentials'?'<p>Document history stays readable. Finish outstanding document reviews before switching. Matters with unresolved drafts cannot close until review is available again.</p>':''),'Apply to sample',
       ()=>update({action:'plan',plan:id,cycle},'Sample plan changed'))
   } else if(key==='invite') {
     const vacant=o.seats.some(s=>!s.holder&&!s.invitation)
@@ -412,12 +441,13 @@ function manageTeam(key,id) {
   } else {
     const [title,hint]={
       seat:['Add seat','Create one vacant sample seat. No payment will be taken.'],
-      release:['Release seat','This immediately blocks firm access. Matter grants are retained. Reassigning a seat restores those grants.'],
+      release:['Release seat','This immediately blocks firm access. Review any lead roles and open assignments. These stay with this person until transferred. Restoring a seat also restores retained grants.'],
       removeSeat:['Remove seat','Remove one vacant seat. Users and matter records are preserved.']
     }[key]
     const member=key==='release'?person(o.seats.find(s=>s.id===id).holder):null
     const label=member?'<strong>'+esc(member.name)+'</strong> · '+esc(member.position):''
-    dialog(title,label+note(hint),title,()=>update({action:key,id},'Seats updated'))
+    const impact=member&&responsibilities(member.id)
+    dialog(title,label+(impact?'<p class="warning">'+impact+'</p>':'')+note(hint),title,()=>update({action:key,id},'Seats updated'))
   }
 }
 function render() {
@@ -466,12 +496,13 @@ function dialog(title,content,submit='',callback) {
     try {
       const data=Object.fromEntries(new FormData(form))
       await callback(data,form)
-      } catch(err) {if(modal.open&&form.isConnected) form.querySelector('.error').textContent=err.message}
+    } catch(err) {if(modal.open&&form.isConnected) form.querySelector('.error').textContent=err.message}
     finally {if(submitter) submitter.disabled=false}
   }
   if(!modal.open) modal.showModal()
   modal.scrollTop=0
-  modal.querySelector('input,textarea,select')?.focus()
+  const target=modal.querySelector('input:not([type=file]),textarea,select')||modal.querySelector('.dialogHead button')
+  target?.focus({preventScroll:true})
 }
 async function save(data,m,message='Saved to sample',openMatter=false) {
   const result=await request({...data,matter:m?.id,version:m?.version})
@@ -501,15 +532,17 @@ function logTime(m) {
     area('note','Work description')+checkbox('billable','Billable time',false),'Save time',
     d=>save({...d,minutes:Number(d.minutes),billable:!!d.billable,action:'time'},m||byId(d.target),'Time logged'))
 }
-function assignees(m) {return m.team.filter(t=>person(t.id).seated).map(t=>[t.id,person(t.id).name])}
+function assignees(m) {return m.team.filter(t=>t.role!=='Viewer'&&person(t.id).seated).map(t=>[t.id,person(t.id).name])}
 function calendarForm(m,e) {
   if(e&&!writes(m)) {
     dialog(e.title,`<p>${esc(m.title)} · ${e.kind}</p><strong>${full(e.day)} · ${clock(e.clock)}</strong><p>${esc(person(e.assignee).name)}</p>`+link('matter','View matter',m.id))
     return
   }
   const initial=m||w.matters.find(writes)
+  const people=assignees(initial)
+  if(e&&!people.some(([id])=>e.assignee===id))people.unshift(['','Reassign to an active member'])
   dialog(e?'Calendar item':'Add calendar item',chooser(m)+input('title','Title',e?.title)+
-    pair(select('kind','Type',kinds,e?.kind),select('assignee','Assigned to',assignees(initial),e?.assignee||w.user.id))+
+    pair(select('kind','Type',kinds,e?.kind),select('assignee','Assigned to',people,e?.assignee||w.user.id))+
     pair(input('day','Date',e?.day||day,'date',''),input('clock','Local time',e?.clock||'09:00','time',''))+
     (e?link('matter','View matter',m.id):''),'Save item',d=>save({...d,action:'event',id:e?.id},m||byId(d.target),'Calendar updated'))
   if(!m) modal.querySelector('[name=target]').onchange=ev=>{
@@ -549,7 +582,7 @@ function manage(m) {
   const people=w.people.filter(p=>p.id!==m.lead&&(p.seated||m.team.some(t=>t.id===p.id)))
   if(!people.length) {dialog('Matter access',note('A firm administrator must assign another user a seat first.'));return}
   dialog('Manage access',select('person','Firm member',people.map(p=>[p.id,p.name]))+
-    select('role','Matter role',[])+note('Viewers can read all material in the matter. Staff can add work. Attorneys can also review and export. Only the owner manages access.'),'Save access',
+    select('role','Matter role',[])+note('Viewers have read-only access without the evidence register or fee statements. Staff can record work and evidence. Matter attorneys can review and export. Only the owner manages access.'),'Save access',
     d=>save({...d,action:'grant'},m,'Access updated'))
   const who=modal.querySelector('[name=person]')
   function update() {
@@ -589,7 +622,7 @@ function exportDates(m) {
     })
 }
 function exportSummary(m) {
-  dialog('Export summary',note('Download a JSON summary with party names, calendar items, time entries and current approved documents. Earlier versions and unapproved text are excluded.')+
+  dialog('Export summary',note('This JSON includes party names, calendar items, time notes, team identifiers and the latest approved document text. It excludes review comments, evidence and older drafts.')+
     checkbox('confirmed','I authorize this sample export.'),'Download JSON',async d=>{
       const result=await save({action:'export',confirmed:!!d.confirmed},m,'Sample exported')
       const a=document.createElement('a')
@@ -599,8 +632,11 @@ function exportSummary(m) {
       setTimeout(()=>URL.revokeObjectURL(a.href),5000)
     })
 }
+const evidence=evidenceTools({esc,fmt,icon,person,btn,empty,panel,dialog,input,select,pair,area,checkbox,note,
+  isLaw,writes,save,modal,today})
 async function action(key,id) {
   const m=current()
+  if(key.startsWith('evidence-')) return evidence.action(key,id,m)
   switch(key) {
     case 'prepareStatement':prepareStatement(byId(id));break
     case 'bill':billDetail(id);break
@@ -615,7 +651,12 @@ async function action(key,id) {
     case 'nav': navigate(id);break
     case 'matter': navigate('matter',id);break
     case 'back': navigate('matters');break
-    case 'tab': tab=id;render();break
+    case 'tab':
+      tab=id
+      evidence.reset()
+      render()
+      main.querySelector('.tabs .on')?.focus({preventScroll:true})
+      break
     case 'help':
       dialog('About this preview',sampleWarning()+`<p>Case Command Professional by ADAPT2US is a workspace for attorneys and law firms. This sample does not connect to live accounts, clients or courts.</p><p>Start a matter, review the intake, then add a deadline or submit a draft. Select your profile to explore permissions.</p><p>All times are local. Verify dates independently. No reminders are sent.</p>`);break
     case 'profile':
@@ -628,8 +669,19 @@ async function action(key,id) {
     case 'persona':
       if(!token) {session=demoSession(id);await request();navigate('overview')}
       break
-    case 'alerts':
-      dialog('Notifications','<h3>Open today or overdue</h3>'+eventList(events.filter(e=>!e.done&&e.day<=today()),true)+'<h3>Awaiting review</h3>'+docList(docs.filter(d=>d.state==='Pending'),true));break
+    case 'openRegister':
+      navigate('matter',id)
+      tab='Evidence'
+      render()
+      main.querySelector('.tabs .on')?.focus({preventScroll:true})
+      break
+    case 'alerts': {
+      const checks=evidenceLinks()
+      dialog('Notifications','<h3>Open today or overdue</h3>'+eventList(events.filter(e=>!e.done&&e.day<=today()),true)+
+        (checks?'<h3>Evidence awaiting review</h3>'+checks:'')+
+        '<h3>Documents awaiting review</h3>'+docList(docs.filter(d=>d.state==='Pending'),true))
+      break
+    }
     case 'search': search();break
     case 'active': navigate('matters','','Active');break
     case 'pending': navigate('documents','','Pending');break
@@ -676,9 +728,11 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!modal.open) {e.preventDefault();search()}
 })
 main.addEventListener('input',e=>{
+  if(e.target.id==='evidence-search') evidence.refresh(current())
   if(e.target.id==='query') {query=e.target.value;$('#results').innerHTML=results()}
 })
 main.addEventListener('change',e=>{
+  if(e.target.id==='evidence-status') evidence.refresh(current())
   if(e.target.id==='filter') {filter=e.target.value;$('#results').innerHTML=results()}
 })
 main.addEventListener('submit',async e=>{

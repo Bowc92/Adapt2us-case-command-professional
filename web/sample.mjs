@@ -33,6 +33,17 @@ export function sample(day=dateKey()) {
       created,updated:stamp(i,8),version:1,reference:i===0?'26-CV-0142':'',court:i===0?'Westbridge District Court':'',
       events:[],time:[],documents:[],audit:[{version:1,actor:lead,at:created,action:'Imported sample matter',detail:status}]}
   })
+  // Fictional source descriptions only. No file contents or external references.
+  matters[0].evidence=[
+    [38,'Record','Shift roster','Schedule for the week of the shift change.','Sample scheduling records','Approved'],
+    [31,'Correspondence','Schedule change email','Message confirming the revised start time.','Fictional client correspondence','Pending'],
+    [28,'Statement','Interview notes','Notes from the follow-up meeting.','Sample intake notebook','Withheld']
+  ].map(([offset,kind,title,description,source,decision],i)=>({
+    id:'exhibit-'+i,sequence:i+1,number:'E-00'+(i+1),
+    versions:[{day:shift(day,-offset),title,kind,description,source,notes:'',reason:'',fingerprint:'',
+      author:'sk',at:stamp(7-i),reviews:decision==='Pending'?[]:[{decision,at:stamp(3-i,10),reviewer:'am',
+        reason:decision==='Withheld'?'Keep these notes internal pending further review.':''}]}]
+  }))
   const events=[
     [0,0,'09:00','Hearing','Motion hearing','am'],
     [1,0,'11:30','Meeting','Due diligence call','jl'],

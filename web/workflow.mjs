@@ -7,6 +7,7 @@ export const product = 'case-command-professional'
 export const practices = ['Civil litigation', 'Corporate', 'Employment', 'Estate planning', 'Family', 'Real estate', 'Other']
 export const kinds = ['Hearing', 'Deadline', 'Meeting', 'Task']
 export const roles = ['Attorney', 'Staff', 'Viewer']
+export const evidenceKinds = ['Correspondence','Record','Photograph','Recording','Statement','Other']
 export function dateKey(d = new Date()) {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
 }
@@ -168,7 +169,11 @@ function officeCommand(firm,actor,p) {
   firm.office=office
   return {office:true,invitation}
 }
-function role(m,id) { return m.team.find(t=>t.id===id)?.role }
+function role(m,id) {
+  const level=m.team.find(t=>t.id===id)?.role
+  if(level==='Owner') return m.lead===id?level:undefined
+  return roles.includes(level)?level:undefined
+}
 export function view(firm,session) {
   const person=authorized(firm,session)
   const office=firm.office.manager===person.id?structuredClone(firm.office):null
@@ -176,8 +181,13 @@ export function view(firm,session) {
   return structuredClone({
     name:firm.name, people:firm.people.filter(p=>p.active).map(p=>({...p,seated:seated(firm,p.id)})), user:person,
     office,plan:firm.office.plan,
-    matters:firm.matters.filter(m=>role(m,person.id)).map(m=>({...m,
-      statements:role(m,person.id)==='Viewer'?[]:m.statements||[],role:role(m,person.id)}))
+    matters:firm.matters.filter(m=>role(m,person.id)).map(m=>{
+      const level=role(m,person.id)
+      const viewer=level==='Viewer'
+      return {...m,role:level,statements:viewer?[]:m.statements||[],
+        evidence:viewer?[]:m.evidence||[],
+        audit:viewer?m.audit.filter(entry=>entry.scope!=='evidence'):m.audit}
+    })
   })
 }
 const normal=s=>s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'')
@@ -199,7 +209,7 @@ export function conflicts(firm, session, terms, exclude='') {
 }
 function eventData(p,m,firm) {
   check(/^([01]\d|2[0-3]):[0-5]\d$/.test(field(p.clock,5)),'Enter a valid time.',400)
-  check(role(m,member(firm,p.assignee).id) && seated(firm,p.assignee))
+  check(['Owner','Attorney','Staff'].includes(role(m,member(firm,p.assignee).id)) && seated(firm,p.assignee))
   return {title:field(p.title),day:date(p.day),clock:p.clock,kind:choice(p.kind,kinds),assignee:p.assignee}
 }
 function find(list,id) {
@@ -224,6 +234,48 @@ export function hourlyCents(value) {
   return cents
 }
 export function fee(minutes,cents) {return Math.floor((minutes*cents+30)/60)}
+
+// A register of descriptions and provenance. Files never enter the workspace.
+export const latest=item=>item.versions.at(-1)
+export const evidenceState=item=>latest(item).reviews.at(-1)?.decision||'Pending'
+export function chronology(m) {
+  return [...(m.evidence||[])].sort((a,b)=>
+    (latest(a).day||'9999-99-99').localeCompare(latest(b).day||'9999-99-99') || a.sequence-b.sequence)
+}
+export function indexRows(m) {
+  return chronology(m).filter(item=>evidenceState(item)==='Approved').map(item=>{
+    const {day,title,kind,description}=latest(item)
+    return {number:item.number,day:day||null,kind,title,description}
+  })
+}
+function evidenceStamp(m,actor,action,detail) {
+  stamp(m,actor,action,detail)
+  m.audit[0].scope='evidence'
+}
+function registerItem(m,actor,p,id,now) {
+  m.evidence??=[]
+  const sequence=m.evidence.length+1
+  const item=p.id?find(m.evidence,p.id):{id,sequence,number:'E-'+String(sequence).padStart(3,'0'),versions:[]}
+  if(p.id) {
+    check(p.revision===item.versions.length,'Review the latest evidence entry before correcting it.',409)
+    check(evidenceState(item)!=='Approved','An attorney must withdraw approval before a correction.',409)
+  }
+  const day=p.day===''?'':date(p.day)
+  check(!day||day<=dateKey(),'Choose today, a past date or leave the date blank.',400)
+  const fingerprint=field(p.fingerprint??'',64,true).toLowerCase()
+  check(!fingerprint||/^[a-f0-9]{64}$/.test(fingerprint),'Check the file fingerprint.',400)
+  check(!fingerprint||!m.evidence.some(e=>e!==item&&latest(e).fingerprint===fingerprint),
+    'This file fingerprint already appears in this matter. Check the existing entry.',409)
+  const title=field(p.title)
+  check(!/[\r\n\t]/.test(title),'Use one line for the title.',400)
+  item.versions.push({title,day,kind:choice(p.kind,evidenceKinds),description:field(p.description,600),
+    source:field(p.source,200),notes:field(p.notes??'',1000,true),fingerprint,
+    reason:p.id?field(p.reason,300):'',author:actor.id,at:now,reviews:[]})
+  if(!p.id) m.evidence.push(item)
+  evidenceStamp(m,actor,p.id?'Corrected evidence entry':'Registered evidence',item.number+' · v'+item.versions.length)
+  return item.id
+}
+
 export function command(firm,session,p) {
   const actor=authorized(firm,session)
   check(p && typeof p==='object' && !Array.isArray(p),'Invalid command.',400)
@@ -284,6 +336,7 @@ export function command(firm,session,p) {
     case 'close':
       check(attorney && active)
       check(!m.statements?.some(b=>b.state==='Draft'),'Approve or void draft statements first.',409)
+      check(!m.evidence?.some(item=>evidenceState(item)==='Pending'),'Review pending evidence in the Evidence tab first.',409)
       check(m.events.every(e=>e.done) && m.documents.every(d=>d.versions.at(-1).state==='Approved'),'Complete open calendar items and document reviews first.',409)
       m.status='Closed'
       stamp(m,actor,'Closed matter')
@@ -318,7 +371,7 @@ export function command(firm,session,p) {
       const level=choice(p.role,[...roles,'Remove'])
       check(level==='Remove'||seated(firm,p.person),'Assign a seat before granting access.',409)
       check(level!=='Attorney'||person.attorney)
-      if(level==='Remove') check(!m.events.some(e=>!e.done && e.assignee===p.person),'Reassign open calendar items first.',409)
+      if(['Remove','Viewer'].includes(level)) check(!m.events.some(e=>!e.done && e.assignee===p.person),'Reassign open calendar items first.',409)
       m.team=m.team.filter(t=>t.id!==person.id)
       if(level!=='Remove') m.team.push({id:person.id,role:level})
       stamp(m,actor,'Updated matter access',person.name+' · '+level)
@@ -341,6 +394,8 @@ export function command(firm,session,p) {
     case 'toggle': {
       check(active)
       const e=find(m.events,p.id)
+      if(e.done) check(seated(firm,e.assignee)&&['Owner','Attorney','Staff'].includes(role(m,e.assignee)),
+        'Assign this item to an active team member before reopening.',409)
       e.done=!e.done
       stamp(m,actor,e.done?'Completed item':'Reopened item',e.title)
       break
@@ -389,7 +444,7 @@ export function command(firm,session,p) {
       const bill=find(m.statements||[],p.id)
       check(bill.state==='Approved')
       result.statement={number:bill.number,client:m.client,title:m.title,rate:bill.rate,cents:bill.cents,
-        lines:bill.lines,firm:firm.name,approved:bill.reviewed}
+        lines:structuredClone(bill.lines),firm:firm.name,approved:bill.reviewed}
       stamp(m,actor,'Exported sample fee statement',bill.number)
       break
     }
@@ -412,6 +467,29 @@ export function command(firm,session,p) {
       stamp(m,actor,decision+' · v'+doc.versions.length,v.title)
       break
     }
+    case 'registerEvidence': {
+      check(active&&included(firm.office.plan,'evidence'))
+      result.item=registerItem(m,actor,p,id,now)
+      break
+    }
+    case 'reviewEvidence': {
+      check(active&&attorney&&p.confirmed===true&&included(firm.office.plan,'evidence'))
+      const item=find(m.evidence||[],p.id)
+      const decision=choice(p.decision,['Approved','Withheld'])
+      check(p.revision===item.versions.length&&evidenceState(item)!==decision,'Review the current entry and decision.',409)
+      const reason=field(p.reason??'',500,decision==='Approved')
+      latest(item).reviews.push({reviewer:actor.id,at:now,decision,reason})
+      evidenceStamp(m,actor,decision==='Approved'?'Approved evidence for index':'Withheld evidence from index',item.number+' · v'+p.revision)
+      break
+    }
+    case 'exportEvidence': {
+      check(attorney&&p.confirmed===true&&['Active','Closed'].includes(m.status)&&included(firm.office.plan,'evidence'))
+      const entries=indexRows(m)
+      check(entries.length>0,'Approve an entry before downloading the index.',409)
+      result.index={format:'ccp.evidence.v1',sample:true,matter:m.number,entries,exported:now}
+      evidenceStamp(m,actor,'Prepared approved evidence index',entries.length+' entries')
+      break
+    }
     case 'calendarExport': {
       check(attorney && active && p.confirmed===true)
       const open=m.events.filter(e=>!e.done)
@@ -425,8 +503,11 @@ export function command(firm,session,p) {
       check(attorney && p.confirmed===true && m.status!=='Intake')
       stamp(m,actor,'Exported matter summary and approved documents')
       result.file={format:'ccp.summary.v1',number:m.number,title:m.title,client:m.client,opposing:m.opposing,
-        practice:m.practice,reference:m.reference,court:m.court,status:m.status,events:m.events,time:m.time,
-        documents:m.documents.map(d=>d.versions.at(-1)).filter(v=>v.state==='Approved'),exported:now}
+        practice:m.practice,reference:m.reference,court:m.court,status:m.status,
+        events:m.events.map(({id,title,day,clock,kind,assignee,done})=>({id,title,day,clock,kind,assignee,done})),
+        time:m.time.map(({id,day,minutes,actor,note,billable})=>({id,day,minutes,actor,note,billable})),
+        documents:m.documents.map(d=>d.versions.at(-1)).filter(v=>v.state==='Approved')
+          .map(({title,body,state,reviewer,reviewed})=>({title,body,state,reviewer,reviewed})),exported:now}
       break
     default: throw new RuleError('Unknown command.')
   }

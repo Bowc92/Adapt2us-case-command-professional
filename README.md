@@ -1,8 +1,8 @@
 # Case Command Professional
 
-An ADAPT2US workspace for attorneys and law firms. [Open the sample](https://ccp.adapt2us.com/) or [compare plans](https://ccp.adapt2us.com/#plans).
+An ADAPT2US workspace for attorneys and law firms. [Open Professional](https://ccp.adapt2us.com/) or [compare plans](https://adapt2us.com/ccp/#pricing).
 
-**Use fictional information only.** Public changes stay in the open tab and disappear on reload. The profile selector, seats and plan changes are simulations. There is no paid activation or real firm login.
+**Use fictional information only.** The hosted entry checks access before opening the sample. Edits stay in the open tab and disappear on reload. The profile selector, seats and plan changes are simulations. No confidential firm storage or paid activation is connected.
 
 ## Try the workflow
 
@@ -11,12 +11,20 @@ An ADAPT2US workspace for attorneys and law firms. [Open the sample](https://ccp
 3. Submit a draft, request revisions and record an attorney decision. Download the matter summary to see current approved documents.
 4. Under **Users & seats**, create a fictional user and assign a seat. Open the matter’s **Team** tab to grant access. Switch profiles to verify what that person can see.
 5. Under **Plans & pricing**, try different tiers. Release a seat before moving the initial four-user sample to Essentials. Enterprise adds the administrator’s firm totals.
-6. In [Users & seats](https://ccp.adapt2us.com/#team), choose **Invite teammate** to reserve a seat for 24 hours. Try accepting or cancelling a sample invitation. The public simulation never asks for credentials.
+6. In [Users & seats](https://ccp.adapt2us.com/#team), choose **Invite teammate** to reserve a seat for 24 hours. Try accepting or cancelling a sample invitation. No invitation email is sent.
 7. In [Client billing](https://ccp.adapt2us.com/#billing), prepare a sample statement from selected billable time. A matter attorney can approve and download it or void it with a reason. The sample collects no payments and sends no invoices.
 
-## Run locally
+## Review a sample matter
+
+Open **Hayes v. Northline → Evidence**. Select a source, review its description and choose **Approve for index** or **Withhold**. Use **Preview index** to check every approved entry and download the text or JSON. A correction requires a fresh decision. To change an approved entry, withdraw approval first. Previous downloads cannot be recalled.
+
+The optional file comparison calculates a SHA-256 fingerprint on the device for fictional files up to 8 MB. The register keeps the fingerprint and the text you enter. It does not upload or save the file or its name. A matching fingerprint compares contents only. It cannot establish a source's identity or the authenticity of a document.
+
+On **Calendar**, a matter attorney can download the open items as an iCalendar file. Private labels are the default. Include titles only if appropriate. Dates use local time. Check them independently after import.
 
 To hand off an active sample matter, open **Team → Manage access** and assign a seated attorney the Attorney role. Choose **Transfer lead**, select that attorney and confirm. You can move your open calendar items with the matter. The incoming owner controls matter access and can transfer the lead back. You keep your Attorney role. The matter history records the handoff.
+
+## Run locally
 
 Use Node.js 24. No package installation is required for the application or unit tests.
 
@@ -37,15 +45,16 @@ This development mode uses local credentials and simulated subscriptions. There 
 ## Verify
 
 ```sh
-node --test tests/workflow.test.mjs tests/plans.test.mjs tests/accounts.test.mjs tests/billing.test.mjs
+node --test tests/*.test.mjs
 python -m unittest discover -s tests -v
 node tests/browser.mjs
+node tests/evidence-browser.mjs
 node tests/accounts-browser.mjs
 node bundle.mjs
 ```
 
-Python 3.10+ runs the original independent core tests. Browser checks require Chrome and optional Playwright Core 1.56.1 (Apache-2.0). Set `PLAYWRIGHT_PATH` to the absolute path of an existing Playwright Core `index.mjs` or supply the package locally.
+Python 3.10+ runs the original independent core tests. Browser checks use Chrome and [Playwright Core](https://github.com/microsoft/playwright) 1.62.1 (Apache-2.0). Set `PLAYWRIGHT_PATH` to an existing Playwright Core `index.mjs` or supply the package locally. For the sample and evidence suites, set `CCP_BROWSER` to `msedge` or `webkit` to run the corresponding installed browser.
 
-The build writes a static upload manifest to the ignored `local/preview.json`. It includes the approved commercial wordmark only when supplied at `local/wordmark.webp` and its SHA-256 matches. Otherwise the build uses a text label. With the exact deployed branding, `node tests/live.mjs` compares remote bytes and headers. `node tests/browser.mjs https://ccp.adapt2us.com/` runs the fictional browser exercise against the static host.
+The build writes a static manifest to the ignored `local/preview.json`. It includes the approved commercial wordmark only when supplied at `local/wordmark.webp` and its SHA-256 matches. Otherwise it uses a text label. The hosted release adds branded navigation and access controls separately. Never deploy the local bundle over that service. Run `node tests/live.mjs` after building to check the public entry, unchanged module bytes and restricted local paths. The hosted HTML and navigation require separate release checks. Run interactive tests locally.
 
 See [status](docs/STATUS.md), [architecture](docs/ARCHITECTURE.md) and [development instructions](AGENTS.md). Repository visibility does not grant a new license.
